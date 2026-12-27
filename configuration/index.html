@@ -13,7 +13,7 @@
         <link rel="canonical" href="https://ayushanand18.github.io/crazyhttp/configuration/">
       
       
-        <link rel="prev" href="../streaming-and-websockets/">
+        <link rel="prev" href="../mcp/">
       
       
         <link rel="next" href="../roadmap/">
@@ -336,6 +336,26 @@
       
   
   
+  
+  
+    <li class="md-nav__item">
+      <a href="../mcp/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    MCP server
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
     
   
   
@@ -573,7 +593,7 @@
 </tbody>
 </table>
 <p>With no config file, or with no listener enabled, the server starts but serves nothing and logs a warning.</p>
-<p>Handler timeouts apply to the handler only (not streaming or WebSocket endpoints). The <code>504</code> is sent at the deadline, even if the handler ignores its context and keeps running; its eventual result is discarded. To make that possible, the handler of a route with a timeout runs on its own goroutine; routes without a timeout run inline on the connection's goroutine as before.</p>
+<p>Handler timeouts apply to the handler only (not streaming, WebSocket or MCP endpoints). The <code>504</code> is sent at the deadline, even if the handler ignores its context and keeps running; its eventual result is discarded. To make that possible, the handler of a route with a timeout runs on its own goroutine; routes without a timeout run inline on the connection's goroutine as before.</p>
 <p>The read and write timeouts cover the HTTP/1.1 and HTTPS listeners. Streaming responses are exempt from the write timeout, and HTTP/3 connections are bounded by QUIC's idle timeout instead.</p>
 <p>When the HTTP/3 listener is enabled, every HTTP/1.1 and HTTPS response carries <code>Alt-Svc: h3=":&lt;port&gt;"</code> so clients can discover it. Browsers only act on it over HTTPS.</p>
 <p>The three listeners can share one port in the examples because HTTP/3 runs over UDP/QUIC while the others run over TCP.</p>
