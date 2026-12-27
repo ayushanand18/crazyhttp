@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"runtime/debug"
 	"strings"
+	"time"
 
 	"github.com/ayushanand18/crazyhttp/internal/config"
 	"github.com/ayushanand18/crazyhttp/internal/tls"
@@ -46,16 +47,20 @@ func (s *server) ListenAndServe(ctx context.Context) error {
 	// populate mux from routeMatchMap
 	for pattern, methods := range s.routeMatchMap {
 		for httpMethod, m := range methods {
+			m.timeout = resolveTimeout(ctx, pattern)
 			s.mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
 				// call the right handler (streaming or normal)
 				if m.options.IsStreamingResponse {
-					streamingDefaultHandler(r.Context(), w, m.handler, m.decoder, m.encoder, r, m)
+					streamingDefaultHandler(r.Context(), w, m.handler, m.decoder, m.encoder, r, m, s)
 				} else {
-					httpDefaultHandler(r.Context(), w, m.handler, m.decoder, m.encoder, r, m)
+					httpDefaultHandler(r.Context(), w, m.handler, m.decoder, m.encoder, r, m, s)
 				}
 			}).Methods(string(httpMethod))
 		}
 	}
+
+	s.registerDocs()
+	s.registerHealth()
 
 	// wire mux as the Handler for all servers
 	s.h3server.Handler = s.mux
@@ -85,7 +90,55 @@ func (s *server) ListenAndServe(ctx context.Context) error {
 		}()
 	}
 
-	return <-errChan
+	// Serve until a listener fails or the caller cancels: cancellation is a
+	// graceful shutdown, not an error.
+	select {
+	case err := <-errChan:
+		return err
+	case <-ctx.Done():
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := s.Shutdown(shutdownCtx); err != nil {
+			return err
+		}
+		return ctx.Err()
+	}
+}
+
+// Shutdown gracefully drains every listener this server started: the
+// HTTP/1.1 servers stop accepting and finish in-flight requests within the
+// given context, and the HTTP/3 server is closed.
+func (s *server) Shutdown(ctx context.Context) error {
+	var firstErr error
+	if err := s.http1Server.Shutdown(ctx); err != nil && firstErr == nil {
+		firstErr = err
+	}
+	if err := s.http1ServerTLS.Shutdown(ctx); err != nil && firstErr == nil {
+		firstErr = err
+	}
+	if err := s.h3server.Close(); err != nil && firstErr == nil {
+		firstErr = err
+	}
+	return firstErr
+}
+
+// registerHealth wires the default liveness endpoint. A user route that
+// already owns /health wins, exactly like the generated docs paths.
+func (s *server) registerHealth() {
+	if s.healthDisabled {
+		return
+	}
+	if _, taken := s.routeMatchMap["/health"]; taken {
+		slog.Warn("skipping default health endpoint, path already registered", "path", "/health")
+		return
+	}
+	s.mux.HandleFunc("/health", handleHealth).Methods(http.MethodGet)
+}
+
+func handleHealth(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write([]byte(`{"status":"ok"}`))
 }
 
 func (s *server) GET(url string) Method {

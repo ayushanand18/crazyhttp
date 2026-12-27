@@ -15,12 +15,15 @@ type method struct {
 	s      *server
 
 	// utility
-	rateLimiter *ratelimiter.RateLimiter
+	rateLimiter         *ratelimiter.RateLimiter
+	rateLimitContextKey string
+	timeout             time.Duration
 
 	description            string
 	inputSchema            interface{}
 	outputSchema           interface{}
 	name                   string
+	tags                   []string
 	handler                types.HandlerFunc
 	decoder                types.HttpDecoder
 	encoder                types.HttpEncoder
@@ -44,6 +47,7 @@ type Method interface {
 	WithInputSchema(schema interface{}) Method
 	WithOutputSchema(schema interface{}) Method
 	WithName(name string) Method
+	WithTags(tags ...string) Method
 	// WithErrorEncoder to encode errors
 	WithErrorEncoder(encoder types.HttpEncoder) Method
 }
@@ -100,8 +104,14 @@ func (m *method) WithName(name string) Method {
 	return m
 }
 
+func (m *method) WithTags(tags ...string) Method {
+	m.tags = append(m.tags, tags...)
+	return m
+}
+
 func (m *method) WithRateLimit(options types.RateLimitOptions) Method {
 	m.rateLimiter = ratelimiter.NewRateLimiter(options.Limit, time.Duration(options.BucketDurationInSeconds)*time.Second)
+	m.rateLimitContextKey = options.ContextKey
 
 	return m
 }

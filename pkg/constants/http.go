@@ -30,6 +30,9 @@ const (
 	HttpRequestURLParams               ContextKeys = "request_url_params"
 	HttpRequestPathValues              ContextKeys = "request_path_values"
 	RateLimitCustomKey                 ContextKeys = "rate_limit_custom_key"
+	RequestID                          ContextKeys = "request_id"
+	AuthenticatedUser                  ContextKeys = "authenticated_user"
+	AuthClaims                         ContextKeys = "auth_claims"
 
 	// websocket specific context keys
 	WebsocketRequestChannel  ContextKeys = "websocket_request_channel"

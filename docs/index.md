@@ -1,20 +1,57 @@
-# ashttp3lib
-## Documentation
-> This is the latest documentation for version v0.0.1-alpha (obsolete). Latest docs for v1.1.0 will be released soon
+# crazyhttp
 
-## Introduction
-`ashttp3lib` is a minimal HTTP/3 compliant webserver library that support asynchornous request processing using ThreadPool and Event Loops. It's heavily inspired from the overall design of FastAPI (Class Design and Function Signatures), and maintains the same level of readibility and ease of us while surpassing it way ahead in terms of speed.
+A modern HTTP server library written in pure Go for faster prototyping — an HTTP/3-native alternative to FastAPI.
 
-## Table of Contents
-+ [Benchmarks](#benchmarks)
+One server value speaks **HTTP/1.1, HTTP/2 and HTTP/3 (+TLS)** at the same time. Routes are declared with a short fluent chain, and handlers stay plain Go functions.
 
-## Benchmarks
-> Tests were conducted to compare the performance of this library with existing HTTP Server Libraries.
-> See [README.md](/notes/PERFORMANCE.md) for more details
+## Minimal server
 
-## Before Using
-+ Run this to increase the UDP buffer size [https://github.com/quic-go/quic-go/wiki/UDP-Buffer-Sizes](https://github.com/quic-go/quic-go/wiki/UDP-Buffer-Sizes)
+```go
+package main
 
+import (
+	"context"
+	"log"
 
-# Authors
-(c) 2025, Ayush Anand
+	crazyserver "github.com/ayushanand18/crazyhttp/pkg/server"
+)
+
+func main() {
+	ctx := context.Background()
+
+	server := crazyserver.NewHttpServer(ctx)
+	if err := server.Initialize(ctx); err != nil {
+		log.Fatalf("Server failed to Initialize: %v", err)
+	}
+
+	server.GET("/test").Serve(func(ctx context.Context, request interface{}) (interface{}, error) {
+		return "Hello World from GET.", nil
+	})
+
+	if err := server.ListenAndServe(ctx); err != nil {
+		log.Fatalf("Server failed to start: %v", err)
+	}
+}
+```
+
+## What you get
+
+| Area | Support |
+| --- | --- |
+| Protocols | HTTP/1.1, HTTP/1.1 over TLS, HTTP/3 (QUIC) with `Alt-Svc` advertisement |
+| Routing | Gorilla mux patterns, including slugs such as `/users/{user_id}` |
+| Payloads | JSON by default; custom decoder/encoder per route |
+| Middleware | Per-route before/after middleware, custom error encoder |
+| Streaming | Server-sent streaming responses for LLM/media workloads |
+| Realtime | WebSocket endpoints with channel-based handlers |
+| Docs | Automatic OpenAPI 3.0.3 + Swagger UI from route metadata — see [OpenAPI / Swagger docs](openapi-docs.md) |
+| Config | Single `configs/config.yaml` for ports, TLS and protocol toggles |
+| Errors | Typed errors in `pkg/errors` mapped to HTTP status codes |
+
+## Next steps
+
+1. [Getting started](getting-started.md) — install the module, write `config.yaml`, run an example.
+2. [Routing & handlers](routing-and-handlers.md) — verbs, path/query values, typed payloads.
+3. [OpenAPI / Swagger docs](openapi-docs.md) — turn on `/docs` and `/openapi.json` in one call.
+
+Before running an HTTP/3 server, increase the UDP receive buffer as described in the [quic-go wiki](https://github.com/quic-go/quic-go/wiki/UDP-Buffer-Sizes).

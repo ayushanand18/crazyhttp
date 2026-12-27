@@ -1,4 +1,8 @@
 service:
+  timeout:
+    default_seconds: 30
+    endpoints:
+      /slow: 5
   http:
     h3:
       enabled: true

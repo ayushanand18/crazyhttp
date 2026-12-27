@@ -9,9 +9,11 @@ import (
 	"net/http"
 	"net/http/httputil"
 	"os"
+	"time"
 
 	"github.com/ayushanand18/crazyhttp/internal/config"
 	internalhttp "github.com/ayushanand18/crazyhttp/internal/http"
+	"github.com/ayushanand18/crazyhttp/pkg/constants"
 	"github.com/ayushanand18/crazyhttp/pkg/types"
 	gws "github.com/gorilla/websocket"
 )
@@ -40,6 +42,26 @@ func checkIfTlsCertificateIsMissing(ctx context.Context) bool {
 	}
 
 	return false
+}
+
+func resolveTimeout(ctx context.Context, path string) time.Duration {
+	seconds := config.GetInt(ctx, "service.timeout.default_seconds", 0)
+	if endpoints, ok := config.GetValue(ctx, "service.timeout.endpoints").(map[string]interface{}); ok {
+		if v, ok := endpoints[path]; ok {
+			switch n := v.(type) {
+			case int:
+				seconds = n
+			case int64:
+				seconds = int(n)
+			case float64:
+				seconds = int(n)
+			}
+		}
+	}
+	if seconds <= 0 {
+		return 0
+	}
+	return time.Duration(seconds) * time.Second
 }
 
 func injectConstantHeaders() map[string]string {
@@ -102,7 +124,8 @@ func (ws *websocket) GetWebSocketHandlerFunc(handler types.WebsocketHandlerFunc)
 		}
 		defer c.Close()
 
-		websocketHandler(r.Context(), c, w, r, ws, handler)
+		ctx := context.WithValue(r.Context(), constants.RequestID, requestIDFor(r))
+		websocketHandler(ctx, c, w, r, ws, handler)
 	}
 }
 

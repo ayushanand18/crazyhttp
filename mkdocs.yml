@@ -1,0 +1,29 @@
+site_name: crazyhttp
+site_description: HTTP/1.1, HTTP/2 and HTTP/3 server library in pure Go for fast prototyping.
+site_url: https://ayushanand18.github.io/crazyhttp/
+repo_url: https://github.com/ayushanand18/crazyhttp
+repo_name: ayushanand18/crazyhttp
+
+theme:
+  name: material
+  features:
+    - content.code.copy
+    - navigation.sections
+
+markdown_extensions:
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.superfences
+  - admonition
+  - pymdownx.details
+  - tables
+
+nav:
+  - Home: index.md
+  - Getting started: getting-started.md
+  - Routing & handlers: routing-and-handlers.md
+  - OpenAPI / Swagger docs: openapi-docs.md
+  - Middleware & options: middleware-and-options.md
+  - Streaming & WebSockets: streaming-and-websockets.md
+  - Configuration: configuration.md
+  - Roadmap: roadmap.md
