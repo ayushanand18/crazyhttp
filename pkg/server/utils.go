@@ -9,11 +9,14 @@ import (
 	"net/http"
 	"net/http/httputil"
 	"os"
+	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/ayushanand18/crazyhttp/internal/config"
 	internalhttp "github.com/ayushanand18/crazyhttp/internal/http"
-	"github.com/ayushanand18/crazyhttp/pkg/constants"
+	"github.com/ayushanand18/crazyhttp/pkg/errors"
 	"github.com/ayushanand18/crazyhttp/pkg/types"
 	gws "github.com/gorilla/websocket"
 )
@@ -64,6 +67,99 @@ func resolveTimeout(ctx context.Context, path string) time.Duration {
 	return time.Duration(seconds) * time.Second
 }
 
+// remoteHost strips the port from a "host:port" or "[v6]:port" address
+// without allocating.
+func remoteHost(addr string) string {
+	if i := strings.LastIndexByte(addr, ':'); i >= 0 {
+		addr = addr[:i]
+	}
+	return strings.TrimSuffix(strings.TrimPrefix(addr, "["), "]")
+}
+
+// altSvcHandler advertises the HTTP/3 endpoint on every TCP response so
+// clients can discover it. The header value is built once and shared.
+func altSvcHandler(next http.Handler, h3Addr string) http.Handler {
+	altSvc := []string{`h3="` + h3Addr[strings.LastIndexByte(h3Addr, ':'):] + `"; ma=2592000`}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header()["Alt-Svc"] = altSvc
+		next.ServeHTTP(w, r)
+	})
+}
+
+const (
+	jobRunning int32 = iota
+	jobFinished
+	jobAbandoned
+)
+
+// handlerJob carries one handler call to its goroutine and the result back.
+// Whoever moves state off jobRunning first owns the outcome: the handler's
+// goroutine by finishing, or the waiter by giving up at the deadline.
+type handlerJob struct {
+	ctx      context.Context
+	handler  types.HandlerFunc
+	request  interface{}
+	response interface{}
+	err      error
+	state    atomic.Int32
+	done     chan struct{}
+}
+
+var handlerJobs = sync.Pool{
+	New: func() interface{} { return &handlerJob{done: make(chan struct{}, 1)} },
+}
+
+func runHandlerJob(j *handlerJob) {
+	defer func() {
+		if rec := recover(); rec != nil {
+			slog.ErrorContext(j.ctx, "panic recovered in http handler", "panic:=", rec)
+			j.response, j.err = nil, errors.InternalServerError.New("handler panicked")
+		}
+		if j.state.CompareAndSwap(jobRunning, jobFinished) {
+			j.done <- struct{}{}
+			return
+		}
+		// The waiter already answered 504 and left; nobody reads the result.
+		j.release()
+	}()
+	j.response, j.err = j.handler(j.ctx, j.request)
+}
+
+func (j *handlerJob) release() {
+	j.ctx, j.handler, j.request, j.response, j.err = nil, nil, nil, nil, nil
+	j.state.Store(jobRunning)
+	handlerJobs.Put(j)
+}
+
+// runWithDeadline calls handler on its own goroutine and waits for it until
+// ctx is done, so the server can answer at the deadline even when a handler
+// ignores its context. On expiry it returns ctx.Err() immediately and the
+// handler's eventual result is discarded.
+//
+// A goroutine per call measured faster than handing calls to a shared pool
+// of workers: the runtime recycles goroutines per core, while a pool
+// funnels every call through one contended channel.
+func runWithDeadline(ctx context.Context, handler types.HandlerFunc, request interface{}) (interface{}, error) {
+	job := handlerJobs.Get().(*handlerJob)
+	job.ctx, job.handler, job.request = ctx, handler, request
+
+	go runHandlerJob(job)
+
+	select {
+	case <-job.done:
+	case <-ctx.Done():
+		if job.state.CompareAndSwap(jobRunning, jobAbandoned) {
+			return nil, ctx.Err()
+		}
+		// The handler finished in the same instant; take its result.
+		<-job.done
+	}
+
+	response, err := job.response, job.err
+	job.release()
+	return response, err
+}
+
 func injectConstantHeaders() map[string]string {
 	defaultHeaders := make(map[string]string)
 	defaultHeaders["X-Server"] = "crazyhttp"
@@ -107,6 +203,20 @@ func DumpRequest(req *http.Request) {
 // GetWebSocketHandlerFunc wraps a method onto websocket handler func
 func (ws *websocket) GetWebSocketHandlerFunc(handler types.WebsocketHandlerFunc) func(w http.ResponseWriter, r *http.Request) {
 	return func(w http.ResponseWriter, r *http.Request) {
+		// The upgrade is an ordinary HTTP request, so it passes the handshake
+		// hook and the server-wide middleware before a socket is opened.
+		ctx, err := defaultMiddleware(r.Context(), r)
+		if err == nil && ws.handshake != nil {
+			ctx, err = ws.handshake(ctx, r)
+		}
+		for i := 0; err == nil && i < len(ws.s.useMiddlewares); i++ {
+			ctx, _, err = ws.s.useMiddlewares[i](ctx, nil)
+		}
+		if err != nil {
+			w.WriteHeader(errors.DecodeErrorToHttpErrorStatus(err))
+			return
+		}
+
 		upgrader := gws.Upgrader{
 			CheckOrigin: func(req *http.Request) bool {
 				if len(ws.options.AllowedOrigins) > 0 &&
@@ -124,7 +234,6 @@ func (ws *websocket) GetWebSocketHandlerFunc(handler types.WebsocketHandlerFunc)
 		}
 		defer c.Close()
 
-		ctx := context.WithValue(r.Context(), constants.RequestID, requestIDFor(r))
 		websocketHandler(ctx, c, w, r, ws, handler)
 	}
 }

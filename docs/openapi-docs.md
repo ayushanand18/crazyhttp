@@ -64,3 +64,19 @@ Recursive types stop expanding instead of looping forever. A `json.RawMessage` s
 - The Swagger UI assets load from a CDN, but the OpenAPI document itself is always served by your own process.
 
 A complete runnable version lives in `examples/swagger/` in the repository.
+
+## Authentication in the document
+
+Middleware are plain functions, so the generator cannot see that a route is protected. Attach auth with `WithSecurity` instead of `Use` / `WithBeforeServe` and the scheme is documented as well as enforced:
+
+```go
+// Every route requires a bearer token.
+server.WithSecurity(types.SecurityBearer, crazyserver.JWTAuth(secret))
+
+// This route also requires an API key.
+server.GET("/reports").
+	WithSecurity(types.SecurityAPIKey("X-API-Key"), crazyserver.APIKeyAuth("X-API-Key", keys)).
+	Serve(handler)
+```
+
+The document then carries `components.securitySchemes`, a top-level `security` requirement, a per-operation one where a route adds its own, and a `401` response on secured operations. `types.SecurityBasic`, `types.SecurityBearer` and `types.SecurityAPIKey(header)` cover the built-in middleware; fill in a `types.SecurityScheme` yourself for anything else.

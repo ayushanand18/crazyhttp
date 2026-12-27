@@ -35,11 +35,41 @@ server.Use(crazyserver.BasicAuthFunc(func(user, pass string) bool { return looku
 // HS256 bearer tokens.
 server.Use(crazyserver.JWTAuth([]byte(os.Getenv("JWT_SECRET"))))
 
-// Any other verifier (RS256, opaque tokens, an IdP): return claims or an error.
+// OAuth 2.0 / OIDC access tokens (RS256, ES256), verified against the
+// provider's published keys. Issuer and audience are checked when set.
+server.Use(crazyserver.OAuthJWKS(types.OAuthOptions{
+	JWKSURL:  "https://idp.example.com/.well-known/jwks.json",
+	Issuer:   "https://idp.example.com",
+	Audience: "orders-api",
+}))
+
+// Any other verifier (opaque tokens, other algorithms): return claims or an error.
 server.Use(crazyserver.JWTAuthFunc(func(ctx context.Context, token string) (map[string]interface{}, error) {
-	return verifyWithJWKS(ctx, token)
+	return introspect(ctx, token)
+}))
+
+// API keys in a header: a fixed key -> identity map, or your own lookup.
+server.Use(crazyserver.APIKeyAuth("X-API-Key", map[string]string{"k-123": "billing-service"}))
+server.Use(crazyserver.APIKeyAuthFunc("X-API-Key", func(ctx context.Context, key string) (string, bool) {
+	return lookupKey(ctx, key)
 }))
 ```
+
+`OAuthJWKS` fetches the key set on first use and caches it for `RefreshIntervalSeconds` (an hour by default). A token signed with a key that is not in the cache triggers a re-fetch, at most once a minute, so key rotation is picked up without a restart. No background goroutine is involved; the fetch happens on the request that needs it.
+
+### Roles
+
+`RequireRoles` runs after an auth middleware and allows the request when the caller holds at least one of the listed roles. An unauthenticated request gets `401`, a caller without the role `403`:
+
+```go
+server.DELETE("/orders/{id}").
+	WithBeforeServe(crazyserver.RequireRoles("admin", "orders:write")).
+	Serve(handler)
+```
+
+Roles are read from the token's `roles` claim or its space-separated `scope` claim. For API keys, Basic auth or any other source, store a `[]string` under `constants.AuthRoles` in a middleware of your own and it is used instead.
+
+Server-wide `Use` middleware also guards streaming routes and WebSocket upgrades.
 
 ## Request validation
 
@@ -110,3 +140,49 @@ WebSocket endpoints use the same option; over-limit messages are dropped and the
 - Every request gets an ID: the client's `X-Request-ID` when present, otherwise a generated one. Handlers and custom loggers read `ctx.Value(constants.RequestID)`; the response echoes `X-Request-ID`.
 - `GET /health` returns `{"status":"ok"}` by default. Your own `/health` route wins; `server.DisableHealth()` removes it.
 - `ListenAndServe` shuts down gracefully when its context is cancelled (5s drain), and `server.Shutdown(ctx)` does the same on demand.
+
+## Observability
+
+Metrics, tracing and access logs are off until asked for, and a route that is not observed runs exactly as before:
+
+```go
+server.WithObservability(types.ObservabilityOptions{
+	Metrics:   true, // per-route counters and latency histogram
+	Tracing:   true, // one OpenTelemetry server span per request
+	AccessLog: true, // one structured slog line per request
+})
+```
+
+- **Metrics** are kept in fixed-size atomic counters per route, so recording a request does not lock or allocate. They are served in Prometheus text format at `/metrics` on the admin listener as `crazyhttp_requests_total{method,route,code}`, `crazyhttp_request_duration_seconds` (histogram) and `crazyhttp_requests_in_flight`.
+- **Tracing** uses the OpenTelemetry API with the global tracer provider and propagator. The library does not ship an SDK or exporter: install one in your `main` and spans named `<METHOD> <route>` are exported, continuing the caller's trace from the `traceparent` header. Without an SDK the calls are no-ops. The span is in the handler's context, so child spans attach to it.
+- **Access logs** go through `log/slog` at `INFO` with `method`, `route`, `path`, `status`, `duration`, `bytes`, `request_id` and `remote`. Their format is whatever your slog handler produces; install `slog.NewJSONHandler` for JSON.
+
+WebSocket routes are not instrumented.
+
+### Dependency health checks
+
+`GET /health` answers a bare `200` by default. Register checks and it runs them on every call, answering `503` when one fails:
+
+```go
+server.AddHealthCheck("postgres", func(ctx context.Context) error { return db.PingContext(ctx) })
+```
+
+```json
+{"status":"unavailable","checks":{"postgres":"failed"}}
+```
+
+The check's error is logged, not returned, since `/health` is public. Checks run one after another on the request's context, so each should respect `ctx` and set its own timeout.
+
+### Admin listener
+
+With `service.admin.enabled: true` a separate listener (default `127.0.0.1:9090`) serves what should not be public:
+
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /metrics` | Prometheus scrape target |
+| `GET /debug/pprof/{heap,goroutine,allocs,block,mutex,threadcreate}` | Runtime profiles for `go tool pprof` (`?debug=1` for text) |
+| `GET /debug/pprof/profile?seconds=30` | CPU profile |
+| `GET /debug/pprof/trace?seconds=1` | Execution trace |
+| `GET` / `PUT /debug/loglevel?level=debug` | Read or change the log level without a restart |
+
+The log-level endpoint changes `ObservabilityOptions.LogLevel` when you pass the `*slog.LevelVar` your handler was built with. When it is nil, it changes the level of slog's built-in default handler, which has no effect once you call `slog.SetDefault` with a handler of your own.

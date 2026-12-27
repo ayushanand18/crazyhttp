@@ -3,6 +3,7 @@ package http
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 )
 
@@ -20,11 +21,13 @@ func DefaultHttpEncode(ctx context.Context, response interface{}) (headers map[s
 }
 
 func DefaultHttpDecode(ctx context.Context, r *http.Request) (outgoingContext context.Context, outgoingRequest interface{}, err error) {
-	if r.Body == nil {
+	if r.Body == nil || r.Body == http.NoBody {
 		return ctx, nil, nil
 	}
 
-	if e := json.NewDecoder(r.Body).Decode(&outgoingRequest); e != nil {
+	// io.EOF means the body was empty, which is a valid request without a
+	// payload; every other failure is malformed input.
+	if e := json.NewDecoder(r.Body).Decode(&outgoingRequest); e != nil && e != io.EOF {
 		return ctx, outgoingRequest, e
 	}
 

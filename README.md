@@ -19,7 +19,6 @@ import (
 	"log"
 
 	crazyserver "github.com/ayushanand18/crazyhttp/pkg/server"
-	"github.com/ayushanand18/crazyhttp/pkg/types"
 )
 
 func main() {
@@ -39,7 +38,18 @@ func main() {
 	}
 }
 ```
-2. Built-in support for MCP, let your server accept MCP requests and handle them.
+   The server reads `configs/config.yaml` from the working directory, and no listener starts without it. A minimal one for local use:
+```yaml
+service:
+  http:
+    h1:
+      enabled: true
+      address:
+        ip: "127.0.0.1"
+        port: 8080
+```
+   See [Configuration](/docs/configuration.md) for HTTPS, HTTP/3 and the other keys.
+2. Built-in MCP server: expose tools, resources and prompts to AI clients from the same process ([guide](/docs/routing-and-handlers.md#mcp-server)).
 3. Focus on server performance, benchmark results [here](#benchmark-results)
 
 ## Support

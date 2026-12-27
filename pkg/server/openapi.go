@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/ayushanand18/crazyhttp/pkg/constants"
+	"github.com/ayushanand18/crazyhttp/pkg/types"
 )
 
 // OpenAPI document model (subset of OpenAPI 3.0.3 that this library emits).
@@ -14,6 +15,21 @@ type openAPISpec struct {
 	OpenAPI string                                 `json:"openapi"`
 	Info    openAPIInfo                            `json:"info"`
 	Paths   map[string]map[string]openAPIOperation `json:"paths"`
+
+	Components *openAPIComponents    `json:"components,omitempty"`
+	Security   []map[string][]string `json:"security,omitempty"`
+}
+
+type openAPIComponents struct {
+	SecuritySchemes map[string]openAPISecurityScheme `json:"securitySchemes"`
+}
+
+type openAPISecurityScheme struct {
+	Type         string `json:"type"`
+	Scheme       string `json:"scheme,omitempty"`
+	BearerFormat string `json:"bearerFormat,omitempty"`
+	In           string `json:"in,omitempty"`
+	Name         string `json:"name,omitempty"`
 }
 
 type openAPIInfo struct {
@@ -30,6 +46,7 @@ type openAPIOperation struct {
 	Parameters  []openAPIParameter         `json:"parameters,omitempty"`
 	RequestBody *openAPIRequestBody        `json:"requestBody,omitempty"`
 	Responses   map[string]openAPIResponse `json:"responses"`
+	Security    []map[string][]string      `json:"security,omitempty"`
 }
 
 type openAPIParameter struct {
@@ -83,16 +100,54 @@ func buildOpenAPISpec(s *server) openAPISpec {
 	}
 	sort.Strings(patterns)
 
+	schemes := make(map[string]openAPISecurityScheme)
+	spec.Security = securityRequirement(schemes, s.security)
+
 	for _, pattern := range patterns {
 		methods := s.routeMatchMap[pattern]
 		pathItem := make(map[string]openAPIOperation, len(methods))
 		for httpMethod, m := range methods {
-			pathItem[strings.ToLower(string(httpMethod))] = buildOperation(pattern, httpMethod, m)
+			op := buildOperation(pattern, httpMethod, m)
+			if len(m.security) > 0 {
+				// A route's own schemes apply on top of the server-wide ones.
+				op.Security = securityRequirement(schemes, s.security, m.security)
+			}
+			if len(s.security)+len(m.security) > 0 {
+				op.Responses["401"] = openAPIResponse{Description: "Unauthorized"}
+			}
+			pathItem[strings.ToLower(string(httpMethod))] = op
 		}
 		spec.Paths[openAPIPath(pattern)] = pathItem
 	}
 
+	if len(schemes) > 0 {
+		spec.Components = &openAPIComponents{SecuritySchemes: schemes}
+	}
+
 	return spec
+}
+
+// securityRequirement builds the OpenAPI requirement for a set of schemes
+// that must all pass, and records each of them in defined. It returns nil
+// when there are none.
+func securityRequirement(defined map[string]openAPISecurityScheme, groups ...[]types.SecurityScheme) []map[string][]string {
+	requirement := make(map[string][]string)
+	for _, group := range groups {
+		for _, scheme := range group {
+			requirement[scheme.Name] = []string{}
+			defined[scheme.Name] = openAPISecurityScheme{
+				Type:         scheme.Type,
+				Scheme:       scheme.Scheme,
+				BearerFormat: scheme.BearerFormat,
+				In:           scheme.In,
+				Name:         scheme.ParamName,
+			}
+		}
+	}
+	if len(requirement) == 0 {
+		return nil
+	}
+	return []map[string][]string{requirement}
 }
 
 func buildOperation(pattern string, httpMethod constants.HttpMethodTypes, m *method) openAPIOperation {

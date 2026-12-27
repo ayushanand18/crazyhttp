@@ -1,6 +1,6 @@
 # Roadmap
 
-The library already covers simultaneous H/1.1 + H/3 serving, slug routing, JSON and media responses, SSE streaming, WebSockets, per-route middleware, custom encoders/decoders, typed errors and — now — automatic OpenAPI docs.
+The library already covers simultaneous H/1.1 + H/3 serving, slug routing, JSON and media responses, SSE streaming, WebSockets, per-route middleware, custom encoders/decoders, typed errors, automatic OpenAPI docs, observability and an MCP server.
 
 The list below is ordered by how often the gap shows up when porting a FastAPI, Fiber, Echo or Gin service. Each item is meant to land in the existing idiom (a `types.*Options` struct plus a fluent `With…` method), not as a parallel API.
 
@@ -13,13 +13,16 @@ The list below is ordered by how often the gap shows up when porting a FastAPI, 
 - **Real CORS / CSRF** — opt-in `WithCORS` (with preflight handling) and double-submit-cookie `WithCSRF`; nothing is sent when unconfigured.
 - **Graceful shutdown** — context cancellation drains listeners; `Shutdown(ctx)` is public.
 - **Request IDs and health** — `constants.RequestID` in every handler context with an echoed `X-Request-ID` header, and `GET /health` by default.
-- **Auth in OpenAPI** — emit `securitySchemes` for routes guarded by the built-in auth middleware.
-- **Server timeouts** — per-server read/write timeouts alongside graceful shutdown.
+- **Server timeouts** — `service.http.read_timeout_seconds` / `write_timeout_seconds` on the TCP listeners, alongside graceful shutdown.
+- **Auth in OpenAPI** — `WithSecurity` on a route or the server enforces an auth middleware and emits its `securitySchemes`.
+- **More auth** — API keys, OAuth 2.0 tokens verified against a JWKS endpoint, and role checks with `RequireRoles`.
+- **Observability** — Prometheus metrics, OpenTelemetry tracing, structured access logs, dependency health checks, and an admin listener with pprof and a log-level switch.
+- **MCP server** — tools, resources and prompts over Streamable HTTP.
+- **Endpoint timeouts** — per-endpoint handler deadlines that answer `504` at the deadline.
 
 ## Next
 
 1. **Route groups** — a shared prefix + middleware bundle for a set of routes, instead of repeating prefixes per route.
-2. **Observability** — a structured access-log middleware built on the request ID, and a `/metrics` endpoint in Prometheus format.
-3. **Static files and uploads** — a file-server route helper and multipart/form parsing helpers for handlers.
+2. **Static files and uploads** — a file-server route helper and multipart/form parsing helpers for handlers.
 
 Progress is tracked in `notes/TODO.md` in the repository.

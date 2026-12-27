@@ -33,6 +33,7 @@ const (
 	RequestID                          ContextKeys = "request_id"
 	AuthenticatedUser                  ContextKeys = "authenticated_user"
 	AuthClaims                         ContextKeys = "auth_claims"
+	AuthRoles                          ContextKeys = "auth_roles"
 
 	// websocket specific context keys
 	WebsocketRequestChannel  ContextKeys = "websocket_request_channel"

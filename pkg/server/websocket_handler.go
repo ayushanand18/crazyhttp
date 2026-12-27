@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 	"sync"
+	"time"
 
 	ashttp "github.com/ayushanand18/crazyhttp/internal/http"
 	"github.com/ayushanand18/crazyhttp/pkg/constants"
@@ -79,6 +80,21 @@ func websocketHandler(
 				return
 			}
 
+			if ws.beforeServeMiddleware != nil {
+				_, out, err := ws.beforeServeMiddleware(ctx, msg)
+				if err != nil {
+					slog.ErrorContext(ctx, "websocket message rejected by middleware", "error", err)
+					// WriteControl is the one write that is safe alongside the writer loop.
+					_ = conn.WriteControl(gws.CloseMessage,
+						gws.FormatCloseMessage(gws.ClosePolicyViolation, "message rejected"),
+						time.Now().Add(time.Second))
+					return
+				}
+				if replaced, ok := out.([]byte); ok {
+					msg = replaced
+				}
+			}
+
 			select {
 			case requestChannel <- types.WebsocketStreamChunk{
 				MessageType: types.WebsocketMessageType(mt),
@@ -112,10 +128,19 @@ func websocketHandler(
 			var encoded []byte
 			var err error
 
+			var data interface{} = chunk.Data
+			if ws.afterServeMiddleware != nil {
+				data, err = ws.afterServeMiddleware(ctx, data)
+				if err != nil {
+					slog.ErrorContext(ctx, "websocket message dropped by middleware", "error", err)
+					continue
+				}
+			}
+
 			if ws.encoder != nil {
-				headers, encoded, err = ws.encoder(ctx, chunk.Data, nil)
+				headers, encoded, err = ws.encoder(ctx, data, nil)
 			} else {
-				headers, encoded, err = ashttp.DefaultHttpEncode(ctx, chunk.Data)
+				headers, encoded, err = ashttp.DefaultHttpEncode(ctx, data)
 			}
 			if err != nil {
 				w.WriteHeader(errors.DecodeErrorToHttpErrorStatus(err))

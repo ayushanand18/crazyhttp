@@ -31,6 +31,7 @@ type method struct {
 	afterServeMiddlewares  []types.HttpResponseMiddleware
 	options                types.MethodOptions
 	errorEncoder           types.HttpEncoder
+	security               []types.SecurityScheme
 }
 
 type Method interface {
@@ -40,6 +41,9 @@ type Method interface {
 	WithEncoder(encoder types.HttpEncoder) Method
 	WithBeforeServe(middleware types.HttpRequestMiddleware) Method
 	WithAfterServe(middleware types.HttpResponseMiddleware) Method
+	// WithSecurity attaches an auth middleware, like WithBeforeServe, and
+	// documents its scheme on this route in the OpenAPI document.
+	WithSecurity(scheme types.SecurityScheme, middleware types.HttpRequestMiddleware) Method
 	WithOptions(options types.MethodOptions) Method
 
 	WithRateLimit(types.RateLimitOptions) Method
@@ -129,6 +133,11 @@ func (m *method) WithEncoder(encoder types.HttpEncoder) Method {
 func (m *method) WithBeforeServe(middleware types.HttpRequestMiddleware) Method {
 	m.beforeServeMiddlewares = append(m.beforeServeMiddlewares, middleware)
 	return m
+}
+
+func (m *method) WithSecurity(scheme types.SecurityScheme, middleware types.HttpRequestMiddleware) Method {
+	m.security = append(m.security, scheme)
+	return m.WithBeforeServe(middleware)
 }
 
 func (m *method) WithAfterServe(middleware types.HttpResponseMiddleware) Method {

@@ -6,7 +6,6 @@ import (
 	"log/slog"
 	"net/http"
 	"reflect"
-	"strings"
 
 	ashttp "github.com/ayushanand18/crazyhttp/internal/http"
 	"github.com/ayushanand18/crazyhttp/internal/validate"
@@ -38,26 +37,7 @@ func httpDefaultHandler(
 		}
 
 		if err != nil {
-			headers := make(map[string][]string)
-			var body []byte
-			var resErr error
-
-			if m.errorEncoder != nil {
-				headers, body, resErr = m.errorEncoder(ctx, response, err)
-			}
-
-			if resErr != nil {
-				w.WriteHeader(http.StatusInternalServerError)
-				slog.ErrorContext(ctx, "error in encoding error response", "err:=", resErr)
-				return
-			}
-
-			errCode := errors.DecodeErrorToHttpErrorStatus(err)
-			w.WriteHeader(errCode)
-
-			populateHeaders(headers, w)
-			populateBody(w, body)
-			return
+			writeError(ctx, w, m, response, err)
 		}
 	}()
 
@@ -102,14 +82,16 @@ func httpDefaultHandler(
 		ctx, request, err = decoder(ctx, r)
 		if err != nil {
 			slog.ErrorContext(ctx, "error in decoding request", "err:=", err)
-			err = nil
+			if !errors.IsTyped(err) {
+				err = errors.BadRequest.Wrap(err, "invalid request")
+			}
 			return
 		}
 	} else {
 		ctx, request, err = ashttp.DefaultHttpDecode(ctx, r)
 		if err != nil {
-			slog.ErrorContext(ctx, "error in decoding headers", "err:=", err)
-			err = nil
+			slog.ErrorContext(ctx, "error in decoding request", "err:=", err)
+			err = errors.BadRequest.Wrap(err, "malformed request body")
 			return
 		}
 	}
@@ -157,7 +139,11 @@ func httpDefaultHandler(
 		handlerCtx, cancel = context.WithTimeout(ctx, m.timeout)
 		defer cancel()
 	}
-	response, err = handler(handlerCtx, request)
+	if m.timeout > 0 {
+		response, err = runWithDeadline(handlerCtx, handler, request)
+	} else {
+		response, err = handler(handlerCtx, request)
+	}
 	if m.timeout > 0 && ctx.Err() == nil && handlerCtx.Err() == context.DeadlineExceeded {
 		response = nil
 		err = errors.GatewayTimeout.New("endpoint timeout")
@@ -206,6 +192,44 @@ func httpDefaultHandler(
 	populateBody(w, body)
 }
 
+// writeError maps err to its HTTP status and writes it. The route's error
+// encoder, when set, supplies the headers and body.
+func writeError(ctx context.Context, w http.ResponseWriter, m *method, response interface{}, err error) {
+	var headers map[string][]string
+	var body []byte
+
+	if m.errorEncoder != nil {
+		var encodeErr error
+		headers, body, encodeErr = m.errorEncoder(ctx, response, err)
+		if encodeErr != nil {
+			w.WriteHeader(http.StatusInternalServerError)
+			slog.ErrorContext(ctx, "error in encoding error response", "err:=", encodeErr)
+			return
+		}
+	}
+
+	populateHeaders(headers, w)
+	w.WriteHeader(errors.DecodeErrorToHttpErrorStatus(err))
+	populateBody(w, body)
+}
+
+// preflightHandler answers CORS preflight for one path. The route the
+// browser is about to call is named by Access-Control-Request-Method, and
+// that route's origin rules decide whether the CORS headers are sent.
+func (s *server) preflightHandler(methods map[constants.HttpMethodTypes]*method) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if !ashttp.IsPreflightRequest(r) {
+			w.WriteHeader(http.StatusMethodNotAllowed)
+			return
+		}
+		m, ok := methods[constants.HttpMethodTypes(r.Header.Get("Access-Control-Request-Method"))]
+		if ok && ashttp.IsOriginAllowed(r.Header.Get("Origin"), effectiveOrigins(m, s)) {
+			populateHeaders(ashttp.PopulateCORSHeaders(r, nil, *s.cors), w)
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
 // effectiveOrigins resolves which origin patterns govern a route: the
 // route's own AllowedOrigins when set, otherwise the server CORS policy.
 func effectiveOrigins(m *method, s *server) []string {
@@ -229,7 +253,7 @@ func rateLimitKey(ctx context.Context, r *http.Request, contextKey string) (stri
 		key = ctx.Value(constants.RateLimitCustomKey)
 	}
 	if key == nil || key == "" {
-		key = strings.Split(r.RemoteAddr, ":")[0]
+		key = remoteHost(r.RemoteAddr)
 	}
 	resolved, ok := key.(string)
 	return resolved, ok

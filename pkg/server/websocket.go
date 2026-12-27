@@ -19,6 +19,7 @@ type websocket struct {
 	encoder               types.HttpEncoder
 	beforeServeMiddleware types.HttpRequestMiddleware
 	afterServeMiddleware  types.HttpResponseMiddleware
+	handshake             types.WebSocketHandshakeFunc
 
 	options types.WebSocketOption
 
@@ -33,9 +34,12 @@ type WebSocket interface {
 	WithDecoder(decoder types.HttpDecoder) WebSocket
 	// Encoder for every message sent
 	WithEncoder(encoder types.HttpEncoder) WebSocket
-	// Middleware to run before every message is served
+	// Middleware to run on every message received, with the message bytes
+	// as the request. It may replace the message with other bytes; an error
+	// closes the connection.
 	WithBeforeServe(middleware types.HttpRequestMiddleware) WebSocket
-	// Middleware to run after every message is sent
+	// Middleware to run on every message before it is encoded and sent, with
+	// the message bytes as the response. An error drops that message.
 	WithAfterServe(middleware types.HttpResponseMiddleware) WebSocket
 	// Name of the websocket endpoint - for Swagger API documentation
 	WithName(name string) WebSocket
@@ -47,7 +51,8 @@ type WebSocket interface {
 	// rate limit will be applied on each message received
 	// key in context with which rate limiting will be done can be set using RateLimitOptions.ContextKey
 	WithRateLimit(options types.RateLimitOptions) WebSocket
-	// HandleHandshake to handle custom handshake
+	// HandleHandshake to inspect or reject the upgrade request. It runs
+	// before the server-wide Use middleware, which also guards the upgrade.
 	HandleHandshake(types.WebSocketHandshakeFunc) WebSocket
 }
 
@@ -91,6 +96,7 @@ func (ws *websocket) WithDescription(desc string) WebSocket {
 }
 
 func (ws *websocket) HandleHandshake(fn types.WebSocketHandshakeFunc) WebSocket {
+	ws.handshake = fn
 	return ws
 }
 

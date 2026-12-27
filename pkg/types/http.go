@@ -2,6 +2,7 @@ package types
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
 )
 
@@ -45,6 +46,142 @@ type CSRFOptions struct {
 	CookieName string
 	HeaderName string
 	Secure     bool
+}
+
+// OAuthOptions configures verification of OAuth 2.0 / OpenID Connect access
+// tokens against the identity provider's published signing keys.
+//
+// Fields
+//
+//	JWKSURL:                The provider's JWKS endpoint. Required.
+//	Issuer:                 Expected "iss" claim. Empty skips the check.
+//	Audience:               Expected entry in the "aud" claim. Empty skips the check.
+//	RefreshIntervalSeconds: How long fetched keys are trusted before they are
+//	                        fetched again. Defaults to 3600.
+//	HTTPClient:             Client used to fetch the keys. Defaults to a client
+//	                        with a 10 second timeout.
+type OAuthOptions struct {
+	JWKSURL                string
+	Issuer                 string
+	Audience               string
+	RefreshIntervalSeconds int
+	HTTPClient             *http.Client
+}
+
+// ObservabilityOptions selects what the server records about every request.
+// Everything is off by default and costs nothing when off.
+//
+// Fields
+//
+//	Metrics:   Count requests and time them per route. Served in Prometheus
+//	           text format at /metrics on the admin listener.
+//	Tracing:   Start an OpenTelemetry server span per request, continuing the
+//	           caller's trace. Uses the global tracer provider and propagator,
+//	           so spans are only exported once the application installs an SDK.
+//	AccessLog: Write one structured log line per request through log/slog.
+//	LogLevel:  The level variable of the application's own slog handler. The
+//	           admin listener's /debug/loglevel endpoint changes it. When nil,
+//	           the endpoint changes the level of slog's default handler.
+type ObservabilityOptions struct {
+	Metrics   bool
+	Tracing   bool
+	AccessLog bool
+	LogLevel  *slog.LevelVar
+}
+
+// HealthCheckFunc probes one dependency (a database, a cache, a downstream
+// service). It should honour ctx and return nil when the dependency is
+// usable.
+type HealthCheckFunc func(ctx context.Context) error
+
+// SecurityScheme describes how a route is authenticated, for the generated
+// OpenAPI document. Use SecurityBasic, SecurityBearer or SecurityAPIKey for
+// the built-in auth middleware.
+//
+// Fields
+//
+//	Name:         Key of the scheme in the document, e.g. "bearerAuth".
+//	Type:         "http" or "apiKey".
+//	Scheme:       For "http": "basic" or "bearer".
+//	BearerFormat: For bearer tokens: a hint such as "JWT".
+//	In:           For "apiKey": where the key travels, e.g. "header".
+//	ParamName:    For "apiKey": the name of that header.
+type SecurityScheme struct {
+	Name         string
+	Type         string
+	Scheme       string
+	BearerFormat string
+	In           string
+	ParamName    string
+}
+
+var (
+	SecurityBasic  = SecurityScheme{Name: "basicAuth", Type: "http", Scheme: "basic"}
+	SecurityBearer = SecurityScheme{Name: "bearerAuth", Type: "http", Scheme: "bearer", BearerFormat: "JWT"}
+)
+
+// SecurityAPIKey describes an API key sent in the given request header.
+func SecurityAPIKey(header string) SecurityScheme {
+	return SecurityScheme{Name: "apiKeyAuth", Type: "apiKey", In: "header", ParamName: header}
+}
+
+// MCPOptions identifies the server to Model Context Protocol clients.
+//
+// Fields
+//
+//	Name:           Server name reported to clients. Defaults to "crazyhttp".
+//	Version:        Server version reported to clients. Defaults to "0.1.0".
+//	AllowedOrigins: Browser origins allowed to call the MCP endpoint, in the
+//	                same pattern syntax as CORSOptions. Origins on localhost
+//	                are always allowed; every other origin is refused unless
+//	                listed here.
+type MCPOptions struct {
+	Name           string
+	Version        string
+	AllowedOrigins []string
+}
+
+// MCPTool describes a tool a model can call.
+//
+// Fields
+//
+//	Name:        Unique tool name.
+//	Description: What the tool does, written for the model.
+//	InputSchema: A sample value (usually a struct) whose type describes the
+//	             tool's arguments, as with WithInputSchema. Nil means the tool
+//	             takes no arguments.
+type MCPTool struct {
+	Name        string
+	Description string
+	InputSchema interface{}
+}
+
+// MCPResource describes a piece of content a client can read by URI.
+type MCPResource struct {
+	URI         string `json:"uri"`
+	Name        string `json:"name"`
+	Description string `json:"description,omitempty"`
+	MimeType    string `json:"mimeType,omitempty"`
+}
+
+// MCPPrompt describes a reusable prompt template and the arguments it takes.
+type MCPPrompt struct {
+	Name        string              `json:"name"`
+	Description string              `json:"description,omitempty"`
+	Arguments   []MCPPromptArgument `json:"arguments,omitempty"`
+}
+
+type MCPPromptArgument struct {
+	Name        string `json:"name"`
+	Description string `json:"description,omitempty"`
+	Required    bool   `json:"required,omitempty"`
+}
+
+// MCPPromptMessage is one message of a rendered prompt. Role is "user" or
+// "assistant".
+type MCPPromptMessage struct {
+	Role string
+	Text string
 }
 
 // HandlerFunc defines a function for serving HTTP requests.
