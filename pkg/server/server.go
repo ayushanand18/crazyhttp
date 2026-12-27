@@ -110,7 +110,7 @@ func (s *server) ListenAndServe(ctx context.Context) error {
 // given context, and the HTTP/3 server is closed.
 func (s *server) Shutdown(ctx context.Context) error {
 	var firstErr error
-	if err := s.http1Server.Shutdown(ctx); err != nil && firstErr == nil {
+	if err := s.http1Server.Shutdown(ctx); err != nil {
 		firstErr = err
 	}
 	if err := s.http1ServerTLS.Shutdown(ctx); err != nil && firstErr == nil {
