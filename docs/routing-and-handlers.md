@@ -74,43 +74,4 @@ return nil, errors.InternalServerError.New("Could not read audio file.")
 
 ## MCP server
 
-The same process can serve tools, resources and prompts to AI clients over the [Model Context Protocol](https://modelcontextprotocol.io). Register them on the server and enable the listener with `service.mcp.enabled: true`; clients connect to `POST http://127.0.0.1:4432/mcp`.
-
-```go
-server.WithMCP(types.MCPOptions{Name: "orders", Version: "1.0.0"})
-
-type lookupArgs struct {
-	OrderID string `json:"order_id"`
-}
-
-server.MCPTool(types.MCPTool{
-	Name:        "lookup_order",
-	Description: "Fetch an order by its ID.",
-	InputSchema: lookupArgs{},
-}, func(ctx context.Context, request interface{}) (interface{}, error) {
-	args, err := crazyserver.DecodeJsonRequest[lookupArgs](request)
-	if err != nil {
-		return nil, err
-	}
-	return findOrder(ctx, args.OrderID)
-})
-
-server.MCPResource(types.MCPResource{URI: "docs://refund-policy", Name: "Refund policy", MimeType: "text/markdown"},
-	func(ctx context.Context, request interface{}) (interface{}, error) { return refundPolicy, nil })
-
-server.MCPPrompt(types.MCPPrompt{
-	Name:      "summarise_order",
-	Arguments: []types.MCPPromptArgument{{Name: "order_id", Required: true}},
-}, func(ctx context.Context, request interface{}) (interface{}, error) {
-	args := request.(map[string]interface{})
-	return "Summarise order " + args["order_id"].(string), nil
-})
-```
-
-A tool handler gets the call's arguments as decoded JSON. A string or `[]byte` result reaches the model as text, anything else as JSON, and an error as a failed tool call the model can read. Resource handlers return a string (text) or `[]byte` (binary); prompt handlers return a string or a `[]types.MCPPromptMessage`.
-
-What to know before relying on it:
-
-- The transport is Streamable HTTP in its simplest form: one JSON-RPC request, one JSON response. There are no sessions and no server-to-client stream, so server-initiated notifications, sampling and progress updates are not available. The stdio transport is not implemented.
-- Server-wide `Use` middleware guards the endpoint, so the auth you configured for the API also applies to MCP.
-- Requests carrying a browser `Origin` are refused unless the origin is on localhost or listed in `MCPOptions.AllowedOrigins`.
+Handlers of the same shape can be exposed to AI clients as tools, resources and prompts. See [MCP server](mcp.md).

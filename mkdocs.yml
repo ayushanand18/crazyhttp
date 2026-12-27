@@ -25,5 +25,6 @@ nav:
   - OpenAPI / Swagger docs: openapi-docs.md
   - Middleware & options: middleware-and-options.md
   - Streaming & WebSockets: streaming-and-websockets.md
+  - MCP server: mcp.md
   - Configuration: configuration.md
   - Roadmap: roadmap.md

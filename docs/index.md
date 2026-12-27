@@ -44,6 +44,7 @@ func main() {
 | Middleware | Per-route before/after middleware, custom error encoder |
 | Streaming | Server-sent streaming responses for LLM/media workloads |
 | Realtime | WebSocket endpoints with channel-based handlers |
+| AI clients | MCP server exposing tools, resources and prompts — see [MCP server](mcp.md) |
 | Docs | Automatic OpenAPI 3.0.3 + Swagger UI from route metadata — see [OpenAPI / Swagger docs](openapi-docs.md) |
 | Config | Single `configs/config.yaml` for ports, TLS and protocol toggles |
 | Errors | Typed errors in `pkg/errors` mapped to HTTP status codes |
@@ -53,5 +54,6 @@ func main() {
 1. [Getting started](getting-started.md) — install the module, write `config.yaml`, run an example.
 2. [Routing & handlers](routing-and-handlers.md) — verbs, path/query values, typed payloads.
 3. [OpenAPI / Swagger docs](openapi-docs.md) — turn on `/docs` and `/openapi.json` in one call.
+4. [MCP server](mcp.md) — expose Go functions to AI clients.
 
 Before running an HTTP/3 server, increase the UDP receive buffer as described in the [quic-go wiki](https://github.com/quic-go/quic-go/wiki/UDP-Buffer-Sizes).

@@ -49,7 +49,7 @@ service:
         port: 8080
 ```
    See [Configuration](/docs/configuration.md) for HTTPS, HTTP/3 and the other keys.
-2. Built-in MCP server: expose tools, resources and prompts to AI clients from the same process ([guide](/docs/routing-and-handlers.md#mcp-server)).
+2. Built-in MCP server: expose tools, resources and prompts to AI clients from the same process ([guide](/docs/mcp.md)).
 3. Focus on server performance, benchmark results [here](#benchmark-results)
 
 ## Support
