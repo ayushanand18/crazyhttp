@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+    <url>
+         <loc>https://ayushanand18.github.io/crazyhttp/</loc>
+         <lastmod>2026-12-27</lastmod>
+    </url>
+    <url>
+         <loc>https://ayushanand18.github.io/crazyhttp/configuration/</loc>
+         <lastmod>2026-12-27</lastmod>
+    </url>
+    <url>
+         <loc>https://ayushanand18.github.io/crazyhttp/getting-started/</loc>
+         <lastmod>2026-12-27</lastmod>
+    </url>
+    <url>
+         <loc>https://ayushanand18.github.io/crazyhttp/middleware-and-options/</loc>
+         <lastmod>2026-12-27</lastmod>
+    </url>
+    <url>
+         <loc>https://ayushanand18.github.io/crazyhttp/openapi-docs/</loc>
+         <lastmod>2026-12-27</lastmod>
+    </url>
+    <url>
+         <loc>https://ayushanand18.github.io/crazyhttp/roadmap/</loc>
+         <lastmod>2026-12-27</lastmod>
+    </url>
+    <url>
+         <loc>https://ayushanand18.github.io/crazyhttp/routing-and-handlers/</loc>
+         <lastmod>2026-12-27</lastmod>
+    </url>
+    <url>
+         <loc>https://ayushanand18.github.io/crazyhttp/streaming-and-websockets/</loc>
+         <lastmod>2026-12-27</lastmod>
+    </url>
+</urlset>
