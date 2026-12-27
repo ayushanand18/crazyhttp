@@ -1,6 +1,15 @@
 package types
 
-type WebSocketHandshakeFunc func()
+import (
+	"context"
+	"net/http"
+)
+
+// WebSocketHandshakeFunc runs on the HTTP upgrade request, before the
+// connection becomes a WebSocket. The returned context is the one the
+// session handler receives; a non-nil error rejects the upgrade with the
+// error's HTTP status.
+type WebSocketHandshakeFunc func(ctx context.Context, r *http.Request) (context.Context, error)
 
 // WebsocketStreamChunk represents a single chunk of data in a streaming HTTP response,
 // such as Server-Sent Events (SSE) or other streaming protocols.

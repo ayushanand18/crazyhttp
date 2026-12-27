@@ -13,9 +13,10 @@
 + [x] generic middlewares server-wide (Use / UseResponse)
 + [x] endpoint specific middlewares
 + [x] web-security (csrf, cors) via WithCORS / WithCSRF
-+ [x] auth support (basic auth; jwt auth) as builtin middleware
++ [x] auth support (basic auth; jwt auth; api keys; oauth with jwks; rbac) as builtin middleware
 + [x] out of the box rate limiting support (per-key buckets, real 429)
-+ [ ] monitoring (prometheous/otel standard API)
++ [x] monitoring (prometheus metrics, otel tracing, access logs, pprof, health checks)
++ [x] MCP server (tools, resources, prompts over streamable HTTP)
 + [x] automatic Swagger/OpenAPI docs from routes (EnableDocs -> /docs + /openapi.json)
 + [ ] route groups (shared prefix + middleware bundle)
 + [x] request validation from struct tags (422 with field errors)

@@ -39,3 +39,18 @@ func TestAllow_RefillsOverTime(t *testing.T) {
 		t.Fatal("request after refill window must pass")
 	}
 }
+
+func TestAllow_EvictsBucketsIdleForAWindow(t *testing.T) {
+	rl := NewRateLimiter(1, 50*time.Millisecond)
+
+	rl.Allow("idle-1")
+	rl.Allow("idle-2")
+	time.Sleep(70 * time.Millisecond)
+	rl.Allow("active")
+
+	rl.mu.Lock()
+	defer rl.mu.Unlock()
+	if _, kept := rl.buckets["active"]; !kept || len(rl.buckets) != 1 {
+		t.Fatalf("expected only the active bucket to remain, have %d", len(rl.buckets))
+	}
+}

@@ -17,6 +17,12 @@ type RateLimiter struct {
 	buckets map[string]*Bucket
 	rate    float64 // tokens per second: limit/duration
 	cap     float64 // bucket capacity: limit
+
+	// A bucket untouched for a whole window has refilled completely and is
+	// indistinguishable from a new one, so it can be dropped. Sweeping at
+	// most once per window keeps the cost amortised across requests.
+	window    time.Duration
+	lastSweep time.Time
 }
 
 func NewRateLimiter(limit int, duration time.Duration) *RateLimiter {
@@ -27,6 +33,9 @@ func NewRateLimiter(limit int, duration time.Duration) *RateLimiter {
 		buckets: make(map[string]*Bucket),
 		rate:    float64(limit) / duration.Seconds(),
 		cap:     float64(limit),
+
+		window:    duration,
+		lastSweep: time.Now(),
 	}
 }
 
@@ -37,6 +46,10 @@ func (rl *RateLimiter) Allow(key string) bool {
 	defer rl.mu.Unlock()
 
 	now := time.Now()
+	if now.Sub(rl.lastSweep) >= rl.window {
+		rl.evictIdle(now)
+	}
+
 	bucket, ok := rl.buckets[key]
 	if !ok {
 		bucket = &Bucket{tokens: rl.cap, lastRefill: now}
@@ -57,4 +70,15 @@ func (rl *RateLimiter) Allow(key string) bool {
 		return true
 	}
 	return false
+}
+
+// evictIdle drops every bucket that has been idle for a full window. The
+// caller holds rl.mu.
+func (rl *RateLimiter) evictIdle(now time.Time) {
+	for key, bucket := range rl.buckets {
+		if now.Sub(bucket.lastRefill) >= rl.window {
+			delete(rl.buckets, key)
+		}
+	}
+	rl.lastSweep = now
 }

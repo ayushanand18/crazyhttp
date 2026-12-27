@@ -39,4 +39,6 @@ server.WebSocket("/ws-test").
 	})
 ```
 
-`types.WebsocketStreamChunk` carries a message type (`WebsocketTextMessage`, `WebsocketBinaryMessage`, close/ping/pong) alongside the payload. WebSocket routes accept the same decoder/encoder, before/after middleware, rate-limit and origin options as HTTP routes. See `examples/websocket/`.
+`types.WebsocketStreamChunk` carries a message type (`WebsocketTextMessage`, `WebsocketBinaryMessage`, close/ping/pong) alongside the payload. WebSocket routes accept the same encoder, rate-limit and origin options as HTTP routes. See `examples/websocket/`.
+
+The upgrade request is guarded like any other request: `HandleHandshake(func(ctx, r) (ctx, error))` runs first, then every server-wide `Use` middleware, and an error from either rejects the upgrade with that error's status (for example `401` from the auth middleware). `WithBeforeServe` runs on each received message and may replace its bytes; an error closes the connection. `WithAfterServe` runs on each outgoing message; an error drops that message.

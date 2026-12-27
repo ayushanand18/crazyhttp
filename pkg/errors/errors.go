@@ -34,6 +34,11 @@ func (err customError) Error() string {
 	return err.originalError.Error()
 }
 
+func IsTyped(err error) bool {
+	_, ok := err.(customError)
+	return ok
+}
+
 // defined methods on ErrorType
 func (errType ErrorType) New(message string) error {
 	return customError{errorType: errType, originalError: errors.New(message)}

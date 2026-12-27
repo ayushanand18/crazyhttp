@@ -5,9 +5,9 @@ import (
 	"log/slog"
 	"net/http"
 	"sync"
+	"time"
 
 	ashttp "github.com/ayushanand18/crazyhttp/internal/http"
-	"github.com/ayushanand18/crazyhttp/internal/validate"
 	"github.com/ayushanand18/crazyhttp/pkg/constants"
 	"github.com/ayushanand18/crazyhttp/pkg/errors"
 	"github.com/ayushanand18/crazyhttp/pkg/types"
@@ -23,7 +23,7 @@ func streamingDefaultHandler(
 	m *method,
 	s *server,
 ) {
-	ctx = context.WithValue(ctx, constants.RequestID, requestIDFor(r))
+	ctx, _ = defaultMiddleware(ctx, r)
 	w.Header().Set("X-Request-ID", ctx.Value(constants.RequestID).(string))
 
 	if len(m.options.AllowedOrigins) > 0 &&
@@ -54,6 +54,43 @@ func streamingDefaultHandler(
 		}
 	}
 
+	// Decoding, validation and middleware run before the 200 is committed,
+	var request interface{}
+	var err error
+
+	if decoder != nil {
+		ctx, request, err = decoder(ctx, r)
+		if err != nil {
+			slog.ErrorContext(ctx, "error in decoding request", "err:=", err)
+			if !errors.IsTyped(err) {
+				err = errors.BadRequest.Wrap(err, "invalid request")
+			}
+			writeError(ctx, w, m, nil, err)
+			return
+		}
+	}
+
+	if m.options.ValidateRequest && m.inputSchema != nil && request != nil {
+		if !validateRequest(w, request, m.inputSchema) {
+			return
+		}
+	}
+
+	for _, mw := range s.useMiddlewares {
+		ctx, request, err = mw(ctx, request)
+		if err != nil {
+			writeError(ctx, w, m, nil, err)
+			return
+		}
+	}
+	for _, mw := range m.beforeServeMiddlewares {
+		ctx, request, err = mw(ctx, request)
+		if err != nil {
+			writeError(ctx, w, m, nil, err)
+			return
+		}
+	}
+
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("X-Accel-Buffering", "no")
@@ -69,6 +106,11 @@ func streamingDefaultHandler(
 	if !ok {
 		http.Error(w, "Streaming unsupported by this server!", http.StatusInternalServerError)
 		return
+	}
+
+	// A stream outlives the server's write timeout by design.
+	if s.http1Server.WriteTimeout > 0 {
+		_ = http.NewResponseController(w).SetWriteDeadline(time.Time{})
 	}
 
 	w.WriteHeader(http.StatusOK)
@@ -88,54 +130,14 @@ func streamingDefaultHandler(
 	// expose channel in ctx
 	ctx = context.WithValue(ctx, constants.StreamingResponseChannelContextKey, ch)
 
-	// worker goroutine: decode, validate, middleware, call handler
+	// worker goroutine: call handler
 	go func() {
 		defer func() {
 			cancel()
 			closeAll()
 		}()
 
-		var request interface{}
-		var err error
-
-		if decoder != nil {
-			ctx, request, err = decoder(ctx, r)
-			if err != nil {
-				slog.ErrorContext(ctx, "decode error", "error", err)
-				return
-			}
-		}
-
-		if m.options.ValidateRequest && m.inputSchema != nil && request != nil {
-			target, derr := decodeIntoSchema(request, m.inputSchema)
-			if derr != nil {
-				slog.ErrorContext(ctx, "validation decode error", "error", derr)
-				return
-			}
-			failures, verr := validate.Validate(target)
-			if verr != nil || len(failures) > 0 {
-				slog.ErrorContext(ctx, "validation failed", "fields", failures)
-				return
-			}
-		}
-
-		for _, mw := range s.useMiddlewares {
-			ctx, request, err = mw(ctx, request)
-			if err != nil {
-				slog.ErrorContext(ctx, "server middleware error", "error", err)
-				return
-			}
-		}
-		for _, mw := range m.beforeServeMiddlewares {
-			ctx, request, err = mw(ctx, request)
-			if err != nil {
-				slog.ErrorContext(ctx, "middleware error", "error", err)
-				return
-			}
-		}
-
-		_, err = handler(ctx, request)
-		if err != nil {
+		if _, err := handler(ctx, request); err != nil {
 			slog.ErrorContext(ctx, "handler error", "error", err)
 			return
 		}

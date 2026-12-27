@@ -35,3 +35,10 @@ func GetMcpListeningAddress(ctx context.Context) string {
 
 	return fmt.Sprintf("%s:%d", ipAddress, port)
 }
+
+func GetAdminListeningAddress(ctx context.Context) string {
+	ipAddress := config.GetString(ctx, "service.admin.address.ip", constants.DEFAULT_ADMIN_SERVER_IP_ADDRESS)
+	port := config.GetInt(ctx, "service.admin.address.port", constants.DEFAULT_ADMIN_SERVER_PORT)
+
+	return fmt.Sprintf("%s:%d", ipAddress, port)
+}

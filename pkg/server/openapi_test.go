@@ -211,3 +211,54 @@ func TestDocsPaths_DefaultAndCustom(t *testing.T) {
 		t.Errorf("custom paths not honoured: %q %q", s.openAPIPath(), s.docsPath())
 	}
 }
+
+func TestBuildOpenAPISpec_SecuritySchemes(t *testing.T) {
+	s := newDocsServer()
+	s.WithSecurity(types.SecurityBearer, JWTAuth([]byte("secret")))
+	s.GET("/reports").
+		WithSecurity(types.SecurityAPIKey("X-API-Key"), APIKeyAuth("X-API-Key", nil)).
+		Serve(okHandler)
+
+	raw, err := json.Marshal(buildOpenAPISpec(s))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var spec struct {
+		Security   []map[string][]string
+		Components struct {
+			SecuritySchemes map[string]map[string]string
+		}
+		Paths map[string]map[string]struct {
+			Security  []map[string][]string
+			Responses map[string]interface{}
+		}
+	}
+	if err := json.Unmarshal(raw, &spec); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(spec.Security) != 1 || spec.Security[0]["bearerAuth"] == nil {
+		t.Fatalf("expected a document-wide bearer requirement, got %v", spec.Security)
+	}
+	if got := spec.Components.SecuritySchemes["bearerAuth"]; got["type"] != "http" || got["scheme"] != "bearer" {
+		t.Fatalf("unexpected bearer scheme %v", got)
+	}
+	if got := spec.Components.SecuritySchemes["apiKeyAuth"]; got["type"] != "apiKey" || got["in"] != "header" || got["name"] != "X-API-Key" {
+		t.Fatalf("unexpected api key scheme %v", got)
+	}
+
+	reports := spec.Paths["/reports"]["get"]
+	if len(reports.Security) != 1 || len(reports.Security[0]) != 2 {
+		t.Fatalf("a secured route must require the server scheme and its own together, got %v", reports.Security)
+	}
+	if _, ok := reports.Responses["401"]; !ok {
+		t.Fatal("a secured route must document its 401 response")
+	}
+}
+
+func TestBuildOpenAPISpec_NoSecurityByDefault(t *testing.T) {
+	raw, _ := json.Marshal(buildOpenAPISpec(newDocsServer()))
+	if strings.Contains(string(raw), "securitySchemes") || strings.Contains(string(raw), `"security"`) {
+		t.Fatalf("a server without WithSecurity must not emit security, got %s", raw)
+	}
+}

@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"net/http"
+	"sync/atomic"
 
 	"github.com/ayushanand18/crazyhttp/internal/utils"
 	"github.com/ayushanand18/crazyhttp/pkg/constants"
@@ -31,6 +32,21 @@ type server struct {
 	cors                   *types.CORSOptions
 	csrf                   *types.CSRFOptions
 	healthDisabled         bool
+	security               []types.SecurityScheme
+
+	// observability assets
+	observability types.ObservabilityOptions
+	metrics       []*routeMetrics
+	inFlight      atomic.Int64
+	healthChecks  []healthCheck
+	adminServer   http.Server
+
+	// MCP assets
+	mcpServer    http.Server
+	mcp          types.MCPOptions
+	mcpTools     []mcpTool
+	mcpResources []mcpResource
+	mcpPrompts   []mcpPrompt
 }
 
 type HttpServer interface {
@@ -54,6 +70,19 @@ type HttpServer interface {
 	WithCSRF(types.CSRFOptions) HttpServer
 	// DisableHealth removes the default GET /health endpoint.
 	DisableHealth() HttpServer
+	// AddHealthCheck makes GET /health depend on the named check passing.
+	AddHealthCheck(name string, check types.HealthCheckFunc) HttpServer
+	// WithObservability turns on metrics, tracing and access logs.
+	WithObservability(types.ObservabilityOptions) HttpServer
+	// WithSecurity registers a server-wide auth middleware, like Use, and
+	// documents its scheme in the OpenAPI document.
+	WithSecurity(types.SecurityScheme, types.HttpRequestMiddleware) HttpServer
+
+	// Model Context Protocol
+	WithMCP(types.MCPOptions) HttpServer
+	MCPTool(types.MCPTool, types.HandlerFunc) HttpServer
+	MCPResource(types.MCPResource, types.HandlerFunc) HttpServer
+	MCPPrompt(types.MCPPrompt, types.HandlerFunc) HttpServer
 
 	// HTTP Methods
 	GET(string) Method
@@ -88,6 +117,12 @@ func NewHttpServer(ctx context.Context) HttpServer {
 		},
 		http1ServerTLS: http.Server{
 			Addr: utils.GetHttp1TLSListeningAddress(ctx),
+		},
+		adminServer: http.Server{
+			Addr: utils.GetAdminListeningAddress(ctx),
+		},
+		mcpServer: http.Server{
+			Addr: utils.GetMcpListeningAddress(ctx),
 		},
 		mux:           mux.NewRouter(),
 		routeMatchMap: make(map[string]map[constants.HttpMethodTypes]*method),

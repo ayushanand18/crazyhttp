@@ -74,6 +74,8 @@ func GetBool(ctx context.Context, keyString string, defaultValue bool) bool {
 }
 
 func GetBytes(ctx context.Context, keyString string) []byte {
-	val := GetValue(ctx, keyString)
-	return []byte(val.(string))
+	if str, ok := GetValue(ctx, keyString).(string); ok {
+		return []byte(str)
+	}
+	return nil
 }

@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"runtime/debug"
+	"sort"
 	"strings"
 	"time"
 
@@ -46,44 +47,84 @@ func (s *server) ListenAndServe(ctx context.Context) error {
 
 	// populate mux from routeMatchMap
 	for pattern, methods := range s.routeMatchMap {
+		// Browsers preflight with OPTIONS, which no route method matches.
+		if _, owned := methods[constants.HttpMethodOptions]; s.cors != nil && !owned {
+			s.mux.HandleFunc(pattern, s.preflightHandler(methods)).Methods(http.MethodOptions)
+		}
 		for httpMethod, m := range methods {
 			m.timeout = resolveTimeout(ctx, pattern)
-			s.mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
+			s.mux.HandleFunc(pattern, s.instrument(string(httpMethod), pattern, func(w http.ResponseWriter, r *http.Request) {
 				// call the right handler (streaming or normal)
 				if m.options.IsStreamingResponse {
 					streamingDefaultHandler(r.Context(), w, m.handler, m.decoder, m.encoder, r, m, s)
 				} else {
 					httpDefaultHandler(r.Context(), w, m.handler, m.decoder, m.encoder, r, m, s)
 				}
-			}).Methods(string(httpMethod))
+			})).Methods(string(httpMethod))
 		}
 	}
+	// Routes come out of a map; a fixed order keeps /metrics output stable.
+	sort.Slice(s.metrics, func(i, j int) bool { return s.metrics[i].labels < s.metrics[j].labels })
 
 	s.registerDocs()
 	s.registerHealth()
 
+	h3Enabled := config.GetBool(ctx, "service.http.h3.enabled", false)
+	h1Enabled := config.GetBool(ctx, "service.http.h1.enabled", false)
+	h1TLSEnabled := config.GetBool(ctx, "service.http.h1_ssl.enabled", false)
+	if !h3Enabled && !h1Enabled && !h1TLSEnabled {
+		slog.WarnContext(ctx, "no listener is enabled, nothing will be served; set service.http.{h1,h1_ssl,h3}.enabled in configs/config.yaml")
+	}
+
 	// wire mux as the Handler for all servers
+	tcpHandler := http.Handler(s.mux)
+	if h3Enabled {
+		tcpHandler = altSvcHandler(s.mux, s.h3server.Addr)
+	}
 	s.h3server.Handler = s.mux
-	s.http1Server.Handler = s.mux
-	s.http1ServerTLS.Handler = s.mux
+	s.http1Server.Handler = tcpHandler
+	s.http1ServerTLS.Handler = tcpHandler
 
-	errChan := make(chan error, 3)
+	// Zero keeps net/http's default of no timeout. HTTP/3 has no equivalent;
+	// its connections are bounded by QUIC's idle timeout.
+	readTimeout := time.Duration(config.GetInt(ctx, "service.http.read_timeout_seconds", 0)) * time.Second
+	writeTimeout := time.Duration(config.GetInt(ctx, "service.http.write_timeout_seconds", 0)) * time.Second
+	s.http1Server.ReadTimeout, s.http1Server.WriteTimeout = readTimeout, writeTimeout
+	s.http1ServerTLS.ReadTimeout, s.http1ServerTLS.WriteTimeout = readTimeout, writeTimeout
 
-	if config.GetBool(ctx, "service.http.h3.enabled", false) {
+	errChan := make(chan error, 5)
+
+	if config.GetBool(ctx, "service.admin.enabled", false) {
+		s.adminServer.Handler = s.adminHandler()
+		go func() {
+			slog.InfoContext(ctx, "Starting admin server", "port", s.adminServer.Addr)
+			errChan <- s.adminServer.ListenAndServe()
+		}()
+	}
+
+	if config.GetBool(ctx, "service.mcp.enabled", false) {
+		s.mcpServer.Handler = s.mcpHandler()
+		go func() {
+			slog.InfoContext(ctx, "Starting MCP server", "port", s.mcpServer.Addr)
+			errChan <- s.mcpServer.ListenAndServe()
+		}()
+	}
+
+	if h3Enabled {
 		go func() {
 			slog.InfoContext(ctx, "Starting HTTP/3 server", "port", s.h3server.Addr)
 			errChan <- s.h3server.ListenAndServe()
 		}()
 	}
 
-	if config.GetBool(ctx, "service.http.h1.enabled", false) {
+	if h1Enabled {
 		go func() {
 			slog.InfoContext(ctx, "Starting HTTP/1.1 + Alt-Svc server", "port", s.http1Server.Addr)
 			errChan <- s.http1Server.ListenAndServe()
 		}()
 	}
 
-	if config.GetBool(ctx, "service.http.h1_ssl.enabled", false) {
+	if h1TLSEnabled {
 		go func() {
 			slog.InfoContext(ctx, "Starting HTTPS server", "port", s.http1ServerTLS.Addr)
 			errChan <- s.http1ServerTLS.ListenAndServeTLS("", "")
@@ -116,6 +157,12 @@ func (s *server) Shutdown(ctx context.Context) error {
 	if err := s.http1ServerTLS.Shutdown(ctx); err != nil && firstErr == nil {
 		firstErr = err
 	}
+	if err := s.adminServer.Shutdown(ctx); err != nil && firstErr == nil {
+		firstErr = err
+	}
+	if err := s.mcpServer.Shutdown(ctx); err != nil && firstErr == nil {
+		firstErr = err
+	}
 	if err := s.h3server.Close(); err != nil && firstErr == nil {
 		firstErr = err
 	}
@@ -132,10 +179,14 @@ func (s *server) registerHealth() {
 		slog.Warn("skipping default health endpoint, path already registered", "path", "/health")
 		return
 	}
-	s.mux.HandleFunc("/health", handleHealth).Methods(http.MethodGet)
+	s.mux.HandleFunc("/health", s.handleHealth).Methods(http.MethodGet)
 }
 
-func handleHealth(w http.ResponseWriter, r *http.Request) {
+func (s *server) handleHealth(w http.ResponseWriter, r *http.Request) {
+	if len(s.healthChecks) > 0 {
+		s.runHealthChecks(w, r)
+		return
+	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write([]byte(`{"status":"ok"}`))
