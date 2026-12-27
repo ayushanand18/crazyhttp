@@ -497,7 +497,7 @@
 </tr>
 <tr>
 <td><code>service.http.h1.enabled</code></td>
-<td>Start the plain HTTP/1.1 listener (advertises <code>Alt-Svc</code>)</td>
+<td>Start the plain HTTP/1.1 listener</td>
 <td><code>false</code></td>
 </tr>
 <tr>
@@ -531,9 +531,24 @@
 <td><code>key.pem</code> / empty</td>
 </tr>
 <tr>
+<td><code>service.mcp.enabled</code></td>
+<td>Start the MCP listener (<code>POST /mcp</code>)</td>
+<td><code>false</code></td>
+</tr>
+<tr>
 <td><code>service.mcp.address.ip</code> / <code>.port</code></td>
-<td>MCP listener address (reserved)</td>
-<td><code>""</code> / <code>4432</code></td>
+<td>MCP bind address</td>
+<td><code>127.0.0.1</code> / <code>4432</code></td>
+</tr>
+<tr>
+<td><code>service.admin.enabled</code></td>
+<td>Start the admin listener (<code>/metrics</code>, <code>/debug/pprof/*</code>, <code>/debug/loglevel</code>)</td>
+<td><code>false</code></td>
+</tr>
+<tr>
+<td><code>service.admin.address.ip</code> / <code>.port</code></td>
+<td>Admin bind address</td>
+<td><code>127.0.0.1</code> / <code>9090</code></td>
 </tr>
 <tr>
 <td><code>service.timeout.default_seconds</code></td>
@@ -545,10 +560,24 @@
 <td>Per-endpoint handler timeout in seconds, e.g. <code>endpoints: { /slow: 5 }</code>, wins over default</td>
 <td>inherits default</td>
 </tr>
+<tr>
+<td><code>service.http.read_timeout_seconds</code></td>
+<td>Time allowed to read a whole request on the TCP listeners</td>
+<td><code>0</code> (disabled)</td>
+</tr>
+<tr>
+<td><code>service.http.write_timeout_seconds</code></td>
+<td>Time allowed to write a response on the TCP listeners</td>
+<td><code>0</code> (disabled)</td>
+</tr>
 </tbody>
 </table>
-<p>Timeouts apply to the handler only (not streaming or WebSocket endpoints) and return <code>504</code> when exceeded.</p>
+<p>With no config file, or with no listener enabled, the server starts but serves nothing and logs a warning.</p>
+<p>Handler timeouts apply to the handler only (not streaming or WebSocket endpoints). The <code>504</code> is sent at the deadline, even if the handler ignores its context and keeps running; its eventual result is discarded. To make that possible, the handler of a route with a timeout runs on its own goroutine; routes without a timeout run inline on the connection's goroutine as before.</p>
+<p>The read and write timeouts cover the HTTP/1.1 and HTTPS listeners. Streaming responses are exempt from the write timeout, and HTTP/3 connections are bounded by QUIC's idle timeout instead.</p>
+<p>When the HTTP/3 listener is enabled, every HTTP/1.1 and HTTPS response carries <code>Alt-Svc: h3=":&lt;port&gt;"</code> so clients can discover it. Browsers only act on it over HTTPS.</p>
 <p>The three listeners can share one port in the examples because HTTP/3 runs over UDP/QUIC while the others run over TCP.</p>
+<p>The admin and MCP listeners speak plain HTTP and bind to the loopback interface by default, because they expose more than the public API does. Put a proxy with TLS and authentication in front of them before binding either to another interface.</p>
 <h2 id="certificates">Certificates</h2>
 <p>With <code>generate_if_missing: true</code> and no usable certificate, <code>Initialize</code> creates a one-year RSA self-signed certificate for <code>localhost</code>. For anything beyond local development, point <code>path</code> (or paste PEM into <code>raw</code>) at a CA-issued pair. Clients must trust a self-signed CA explicitly — the exact <code>curl</code> and Chrome flags are collected in <code>notes/HOW-TO-RUN.md</code>.</p>
 

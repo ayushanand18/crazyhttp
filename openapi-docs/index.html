@@ -360,6 +360,15 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#authentication-in-the-document" class="md-nav__link">
+    <span class="md-ellipsis">
+      Authentication in the document
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -510,6 +519,15 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#authentication-in-the-document" class="md-nav__link">
+    <span class="md-ellipsis">
+      Authentication in the document
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -628,6 +646,17 @@
 <li>The Swagger UI assets load from a CDN, but the OpenAPI document itself is always served by your own process.</li>
 </ul>
 <p>A complete runnable version lives in <code>examples/swagger/</code> in the repository.</p>
+<h2 id="authentication-in-the-document">Authentication in the document</h2>
+<p>Middleware are plain functions, so the generator cannot see that a route is protected. Attach auth with <code>WithSecurity</code> instead of <code>Use</code> / <code>WithBeforeServe</code> and the scheme is documented as well as enforced:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="c1">// Every route requires a bearer token.</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="nx">server</span><span class="p">.</span><span class="nx">WithSecurity</span><span class="p">(</span><span class="nx">types</span><span class="p">.</span><span class="nx">SecurityBearer</span><span class="p">,</span><span class="w"> </span><span class="nx">crazyserver</span><span class="p">.</span><span class="nx">JWTAuth</span><span class="p">(</span><span class="nx">secret</span><span class="p">))</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="c1">// This route also requires an API key.</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="nx">server</span><span class="p">.</span><span class="nx">GET</span><span class="p">(</span><span class="s">"/reports"</span><span class="p">).</span>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">    </span><span class="nx">WithSecurity</span><span class="p">(</span><span class="nx">types</span><span class="p">.</span><span class="nx">SecurityAPIKey</span><span class="p">(</span><span class="s">"X-API-Key"</span><span class="p">),</span><span class="w"> </span><span class="nx">crazyserver</span><span class="p">.</span><span class="nx">APIKeyAuth</span><span class="p">(</span><span class="s">"X-API-Key"</span><span class="p">,</span><span class="w"> </span><span class="nx">keys</span><span class="p">)).</span>
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">    </span><span class="nx">Serve</span><span class="p">(</span><span class="nx">handler</span><span class="p">)</span>
+</code></pre></div>
+<p>The document then carries <code>components.securitySchemes</code>, a top-level <code>security</code> requirement, a per-operation one where a route adds its own, and a <code>401</code> response on secured operations. <code>types.SecurityBasic</code>, <code>types.SecurityBearer</code> and <code>types.SecurityAPIKey(header)</code> cover the built-in middleware; fill in a <code>types.SecurityScheme</code> yourself for anything else.</p>
 
 
 

@@ -523,7 +523,8 @@
 <a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="kc">nil</span>
 <a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="w">    </span><span class="p">})</span>
 </code></pre></div>
-<p><code>types.WebsocketStreamChunk</code> carries a message type (<code>WebsocketTextMessage</code>, <code>WebsocketBinaryMessage</code>, close/ping/pong) alongside the payload. WebSocket routes accept the same decoder/encoder, before/after middleware, rate-limit and origin options as HTTP routes. See <code>examples/websocket/</code>.</p>
+<p><code>types.WebsocketStreamChunk</code> carries a message type (<code>WebsocketTextMessage</code>, <code>WebsocketBinaryMessage</code>, close/ping/pong) alongside the payload. WebSocket routes accept the same encoder, rate-limit and origin options as HTTP routes. See <code>examples/websocket/</code>.</p>
+<p>The upgrade request is guarded like any other request: <code>HandleHandshake(func(ctx, r) (ctx, error))</code> runs first, then every server-wide <code>Use</code> middleware, and an error from either rejects the upgrade with that error's status (for example <code>401</code> from the auth middleware). <code>WithBeforeServe</code> runs on each received message and may replace its bytes; an error closes the connection. <code>WithAfterServe</code> runs on each outgoing message; an error drops that message.</p>
 
 
 

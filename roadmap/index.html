@@ -491,7 +491,7 @@
 
 
 <h1 id="roadmap">Roadmap</h1>
-<p>The library already covers simultaneous H/1.1 + H/3 serving, slug routing, JSON and media responses, SSE streaming, WebSockets, per-route middleware, custom encoders/decoders, typed errors and — now — automatic OpenAPI docs.</p>
+<p>The library already covers simultaneous H/1.1 + H/3 serving, slug routing, JSON and media responses, SSE streaming, WebSockets, per-route middleware, custom encoders/decoders, typed errors, automatic OpenAPI docs, observability and an MCP server.</p>
 <p>The list below is ordered by how often the gap shows up when porting a FastAPI, Fiber, Echo or Gin service. Each item is meant to land in the existing idiom (a <code>types.*Options</code> struct plus a fluent <code>With…</code> method), not as a parallel API.</p>
 <h2 id="done">Done</h2>
 <ul>
@@ -502,13 +502,16 @@
 <li><strong>Real CORS / CSRF</strong> — opt-in <code>WithCORS</code> (with preflight handling) and double-submit-cookie <code>WithCSRF</code>; nothing is sent when unconfigured.</li>
 <li><strong>Graceful shutdown</strong> — context cancellation drains listeners; <code>Shutdown(ctx)</code> is public.</li>
 <li><strong>Request IDs and health</strong> — <code>constants.RequestID</code> in every handler context with an echoed <code>X-Request-ID</code> header, and <code>GET /health</code> by default.</li>
-<li><strong>Auth in OpenAPI</strong> — emit <code>securitySchemes</code> for routes guarded by the built-in auth middleware.</li>
-<li><strong>Server timeouts</strong> — per-server read/write timeouts alongside graceful shutdown.</li>
+<li><strong>Server timeouts</strong> — <code>service.http.read_timeout_seconds</code> / <code>write_timeout_seconds</code> on the TCP listeners, alongside graceful shutdown.</li>
+<li><strong>Auth in OpenAPI</strong> — <code>WithSecurity</code> on a route or the server enforces an auth middleware and emits its <code>securitySchemes</code>.</li>
+<li><strong>More auth</strong> — API keys, OAuth 2.0 tokens verified against a JWKS endpoint, and role checks with <code>RequireRoles</code>.</li>
+<li><strong>Observability</strong> — Prometheus metrics, OpenTelemetry tracing, structured access logs, dependency health checks, and an admin listener with pprof and a log-level switch.</li>
+<li><strong>MCP server</strong> — tools, resources and prompts over Streamable HTTP.</li>
+<li><strong>Endpoint timeouts</strong> — per-endpoint handler deadlines that answer <code>504</code> at the deadline.</li>
 </ul>
 <h2 id="next">Next</h2>
 <ol>
 <li><strong>Route groups</strong> — a shared prefix + middleware bundle for a set of routes, instead of repeating prefixes per route.</li>
-<li><strong>Observability</strong> — a structured access-log middleware built on the request ID, and a <code>/metrics</code> endpoint in Prometheus format.</li>
 <li><strong>Static files and uploads</strong> — a file-server route helper and multipart/form parsing helpers for handlers.</li>
 </ol>
 <p>Progress is tracked in <code>notes/TODO.md</code> in the repository.</p>

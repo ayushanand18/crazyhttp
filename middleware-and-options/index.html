@@ -369,6 +369,21 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Authentication">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#roles" class="md-nav__link">
+    <span class="md-ellipsis">
+      Roles
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -413,6 +428,39 @@
       Request IDs, health, shutdown
     </span>
   </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#observability" class="md-nav__link">
+    <span class="md-ellipsis">
+      Observability
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Observability">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#dependency-health-checks" class="md-nav__link">
+    <span class="md-ellipsis">
+      Dependency health checks
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#admin-listener" class="md-nav__link">
+    <span class="md-ellipsis">
+      Admin listener
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -535,6 +583,21 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Authentication">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#roles" class="md-nav__link">
+    <span class="md-ellipsis">
+      Roles
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -582,6 +645,39 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#observability" class="md-nav__link">
+    <span class="md-ellipsis">
+      Observability
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Observability">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#dependency-health-checks" class="md-nav__link">
+    <span class="md-ellipsis">
+      Dependency health checks
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#admin-listener" class="md-nav__link">
+    <span class="md-ellipsis">
+      Admin listener
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -625,51 +721,74 @@
 <a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="c1">// HS256 bearer tokens.</span>
 <a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="nx">server</span><span class="p">.</span><span class="nx">Use</span><span class="p">(</span><span class="nx">crazyserver</span><span class="p">.</span><span class="nx">JWTAuth</span><span class="p">([]</span><span class="kt">byte</span><span class="p">(</span><span class="nx">os</span><span class="p">.</span><span class="nx">Getenv</span><span class="p">(</span><span class="s">"JWT_SECRET"</span><span class="p">))))</span>
 <a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a>
-<a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="c1">// Any other verifier (RS256, opaque tokens, an IdP): return claims or an error.</span>
-<a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="nx">server</span><span class="p">.</span><span class="nx">Use</span><span class="p">(</span><span class="nx">crazyserver</span><span class="p">.</span><span class="nx">JWTAuthFunc</span><span class="p">(</span><span class="kd">func</span><span class="p">(</span><span class="nx">ctx</span><span class="w"> </span><span class="nx">context</span><span class="p">.</span><span class="nx">Context</span><span class="p">,</span><span class="w"> </span><span class="nx">token</span><span class="w"> </span><span class="kt">string</span><span class="p">)</span><span class="w"> </span><span class="p">(</span><span class="kt">map</span><span class="p">[</span><span class="kt">string</span><span class="p">]</span><span class="kd">interface</span><span class="p">{},</span><span class="w"> </span><span class="kt">error</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nx">verifyWithJWKS</span><span class="p">(</span><span class="nx">ctx</span><span class="p">,</span><span class="w"> </span><span class="nx">token</span><span class="p">)</span>
-<a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a><span class="p">}))</span>
+<a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="c1">// OAuth 2.0 / OIDC access tokens (RS256, ES256), verified against the</span>
+<a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="c1">// provider's published keys. Issuer and audience are checked when set.</span>
+<a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="nx">server</span><span class="p">.</span><span class="nx">Use</span><span class="p">(</span><span class="nx">crazyserver</span><span class="p">.</span><span class="nx">OAuthJWKS</span><span class="p">(</span><span class="nx">types</span><span class="p">.</span><span class="nx">OAuthOptions</span><span class="p">{</span>
+<a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a><span class="w">    </span><span class="nx">JWKSURL</span><span class="p">:</span><span class="w">  </span><span class="s">"https://idp.example.com/.well-known/jwks.json"</span><span class="p">,</span>
+<a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a><span class="w">    </span><span class="nx">Issuer</span><span class="p">:</span><span class="w">   </span><span class="s">"https://idp.example.com"</span><span class="p">,</span>
+<a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a><span class="w">    </span><span class="nx">Audience</span><span class="p">:</span><span class="w"> </span><span class="s">"orders-api"</span><span class="p">,</span>
+<a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a><span class="p">}))</span>
+<a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a>
+<a id="__codelineno-2-18" name="__codelineno-2-18" href="#__codelineno-2-18"></a><span class="c1">// Any other verifier (opaque tokens, other algorithms): return claims or an error.</span>
+<a id="__codelineno-2-19" name="__codelineno-2-19" href="#__codelineno-2-19"></a><span class="nx">server</span><span class="p">.</span><span class="nx">Use</span><span class="p">(</span><span class="nx">crazyserver</span><span class="p">.</span><span class="nx">JWTAuthFunc</span><span class="p">(</span><span class="kd">func</span><span class="p">(</span><span class="nx">ctx</span><span class="w"> </span><span class="nx">context</span><span class="p">.</span><span class="nx">Context</span><span class="p">,</span><span class="w"> </span><span class="nx">token</span><span class="w"> </span><span class="kt">string</span><span class="p">)</span><span class="w"> </span><span class="p">(</span><span class="kt">map</span><span class="p">[</span><span class="kt">string</span><span class="p">]</span><span class="kd">interface</span><span class="p">{},</span><span class="w"> </span><span class="kt">error</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-2-20" name="__codelineno-2-20" href="#__codelineno-2-20"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nx">introspect</span><span class="p">(</span><span class="nx">ctx</span><span class="p">,</span><span class="w"> </span><span class="nx">token</span><span class="p">)</span>
+<a id="__codelineno-2-21" name="__codelineno-2-21" href="#__codelineno-2-21"></a><span class="p">}))</span>
+<a id="__codelineno-2-22" name="__codelineno-2-22" href="#__codelineno-2-22"></a>
+<a id="__codelineno-2-23" name="__codelineno-2-23" href="#__codelineno-2-23"></a><span class="c1">// API keys in a header: a fixed key -&gt; identity map, or your own lookup.</span>
+<a id="__codelineno-2-24" name="__codelineno-2-24" href="#__codelineno-2-24"></a><span class="nx">server</span><span class="p">.</span><span class="nx">Use</span><span class="p">(</span><span class="nx">crazyserver</span><span class="p">.</span><span class="nx">APIKeyAuth</span><span class="p">(</span><span class="s">"X-API-Key"</span><span class="p">,</span><span class="w"> </span><span class="kt">map</span><span class="p">[</span><span class="kt">string</span><span class="p">]</span><span class="kt">string</span><span class="p">{</span><span class="s">"k-123"</span><span class="p">:</span><span class="w"> </span><span class="s">"billing-service"</span><span class="p">}))</span>
+<a id="__codelineno-2-25" name="__codelineno-2-25" href="#__codelineno-2-25"></a><span class="nx">server</span><span class="p">.</span><span class="nx">Use</span><span class="p">(</span><span class="nx">crazyserver</span><span class="p">.</span><span class="nx">APIKeyAuthFunc</span><span class="p">(</span><span class="s">"X-API-Key"</span><span class="p">,</span><span class="w"> </span><span class="kd">func</span><span class="p">(</span><span class="nx">ctx</span><span class="w"> </span><span class="nx">context</span><span class="p">.</span><span class="nx">Context</span><span class="p">,</span><span class="w"> </span><span class="nx">key</span><span class="w"> </span><span class="kt">string</span><span class="p">)</span><span class="w"> </span><span class="p">(</span><span class="kt">string</span><span class="p">,</span><span class="w"> </span><span class="kt">bool</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-2-26" name="__codelineno-2-26" href="#__codelineno-2-26"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nx">lookupKey</span><span class="p">(</span><span class="nx">ctx</span><span class="p">,</span><span class="w"> </span><span class="nx">key</span><span class="p">)</span>
+<a id="__codelineno-2-27" name="__codelineno-2-27" href="#__codelineno-2-27"></a><span class="p">}))</span>
 </code></pre></div>
+<p><code>OAuthJWKS</code> fetches the key set on first use and caches it for <code>RefreshIntervalSeconds</code> (an hour by default). A token signed with a key that is not in the cache triggers a re-fetch, at most once a minute, so key rotation is picked up without a restart. No background goroutine is involved; the fetch happens on the request that needs it.</p>
+<h3 id="roles">Roles</h3>
+<p><code>RequireRoles</code> runs after an auth middleware and allows the request when the caller holds at least one of the listed roles. An unauthenticated request gets <code>401</code>, a caller without the role <code>403</code>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nx">server</span><span class="p">.</span><span class="nx">DELETE</span><span class="p">(</span><span class="s">"/orders/{id}"</span><span class="p">).</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">    </span><span class="nx">WithBeforeServe</span><span class="p">(</span><span class="nx">crazyserver</span><span class="p">.</span><span class="nx">RequireRoles</span><span class="p">(</span><span class="s">"admin"</span><span class="p">,</span><span class="w"> </span><span class="s">"orders:write"</span><span class="p">)).</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">    </span><span class="nx">Serve</span><span class="p">(</span><span class="nx">handler</span><span class="p">)</span>
+</code></pre></div>
+<p>Roles are read from the token's <code>roles</code> claim or its space-separated <code>scope</code> claim. For API keys, Basic auth or any other source, store a <code>[]string</code> under <code>constants.AuthRoles</code> in a middleware of your own and it is used instead.</p>
+<p>Server-wide <code>Use</code> middleware also guards streaming routes and WebSocket upgrades.</p>
 <h2 id="request-validation">Request validation</h2>
 <p>Give the route an input schema, struct tags, and <code>ValidateRequest</code>. Bad payloads are answered with <code>422</code> and a <code>{"error":"validation_failed","fields":{...}}</code> body before the handler runs:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kd">type</span><span class="w"> </span><span class="nx">CreateUser</span><span class="w"> </span><span class="kd">struct</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">    </span><span class="nx">Name</span><span class="w">  </span><span class="kt">string</span><span class="w"> </span><span class="s">`json:"name" validate:"required,min=2"`</span>
-<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">    </span><span class="nx">Email</span><span class="w"> </span><span class="kt">string</span><span class="w"> </span><span class="s">`json:"email" validate:"required,email"`</span>
-<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">    </span><span class="nx">Age</span><span class="w">   </span><span class="kt">int</span><span class="w">    </span><span class="s">`json:"age" validate:"min=18,max=120"`</span>
-<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="p">}</span>
-<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>
-<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="nx">server</span><span class="p">.</span><span class="nx">POST</span><span class="p">(</span><span class="s">"/users"</span><span class="p">).</span>
-<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="w">    </span><span class="nx">WithInputSchema</span><span class="p">(</span><span class="nx">CreateUser</span><span class="p">{}).</span>
-<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="w">    </span><span class="nx">WithOptions</span><span class="p">(</span><span class="nx">types</span><span class="p">.</span><span class="nx">MethodOptions</span><span class="p">{</span><span class="nx">ValidateRequest</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">}).</span>
-<a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="w">    </span><span class="nx">Serve</span><span class="p">(</span><span class="nx">handler</span><span class="p">)</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="kd">type</span><span class="w"> </span><span class="nx">CreateUser</span><span class="w"> </span><span class="kd">struct</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">    </span><span class="nx">Name</span><span class="w">  </span><span class="kt">string</span><span class="w"> </span><span class="s">`json:"name" validate:"required,min=2"`</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">    </span><span class="nx">Email</span><span class="w"> </span><span class="kt">string</span><span class="w"> </span><span class="s">`json:"email" validate:"required,email"`</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">    </span><span class="nx">Age</span><span class="w">   </span><span class="kt">int</span><span class="w">    </span><span class="s">`json:"age" validate:"min=18,max=120"`</span>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="p">}</span>
+<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a>
+<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="nx">server</span><span class="p">.</span><span class="nx">POST</span><span class="p">(</span><span class="s">"/users"</span><span class="p">).</span>
+<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="w">    </span><span class="nx">WithInputSchema</span><span class="p">(</span><span class="nx">CreateUser</span><span class="p">{}).</span>
+<a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="w">    </span><span class="nx">WithOptions</span><span class="p">(</span><span class="nx">types</span><span class="p">.</span><span class="nx">MethodOptions</span><span class="p">{</span><span class="nx">ValidateRequest</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">}).</span>
+<a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="w">    </span><span class="nx">Serve</span><span class="p">(</span><span class="nx">handler</span><span class="p">)</span>
 </code></pre></div>
 <p>Supported rules: <code>required</code>, <code>min=N</code>, <code>max=N</code> (string/slice length or numeric value), <code>email</code>, <code>omitempty</code>.</p>
 <h2 id="cors">CORS</h2>
 <p>No CORS headers are sent until you configure a policy. Preflight (<code>OPTIONS</code> with <code>Origin</code> + <code>Access-Control-Request-Method</code>) is answered directly with <code>204</code>:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nx">server</span><span class="p">.</span><span class="nx">WithCORS</span><span class="p">(</span><span class="nx">types</span><span class="p">.</span><span class="nx">CORSOptions</span><span class="p">{</span>
-<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">    </span><span class="nx">AllowedOrigins</span><span class="p">:</span><span class="w">   </span><span class="p">[]</span><span class="kt">string</span><span class="p">{</span><span class="s">"https://app.example.com"</span><span class="p">},</span>
-<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">    </span><span class="nx">AllowedMethods</span><span class="p">:</span><span class="w">   </span><span class="p">[]</span><span class="kt">string</span><span class="p">{</span><span class="s">"GET"</span><span class="p">,</span><span class="w"> </span><span class="s">"POST"</span><span class="p">},</span>
-<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">    </span><span class="nx">AllowedHeaders</span><span class="p">:</span><span class="w">   </span><span class="p">[]</span><span class="kt">string</span><span class="p">{</span><span class="s">"Content-Type"</span><span class="p">,</span><span class="w"> </span><span class="s">"Authorization"</span><span class="p">},</span>
-<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">    </span><span class="nx">AllowCredentials</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
-<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="w">    </span><span class="nx">MaxAgeSeconds</span><span class="p">:</span><span class="w">    </span><span class="mi">86400</span><span class="p">,</span>
-<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="p">})</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="nx">server</span><span class="p">.</span><span class="nx">WithCORS</span><span class="p">(</span><span class="nx">types</span><span class="p">.</span><span class="nx">CORSOptions</span><span class="p">{</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">    </span><span class="nx">AllowedOrigins</span><span class="p">:</span><span class="w">   </span><span class="p">[]</span><span class="kt">string</span><span class="p">{</span><span class="s">"https://app.example.com"</span><span class="p">},</span>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">    </span><span class="nx">AllowedMethods</span><span class="p">:</span><span class="w">   </span><span class="p">[]</span><span class="kt">string</span><span class="p">{</span><span class="s">"GET"</span><span class="p">,</span><span class="w"> </span><span class="s">"POST"</span><span class="p">},</span>
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w">    </span><span class="nx">AllowedHeaders</span><span class="p">:</span><span class="w">   </span><span class="p">[]</span><span class="kt">string</span><span class="p">{</span><span class="s">"Content-Type"</span><span class="p">,</span><span class="w"> </span><span class="s">"Authorization"</span><span class="p">},</span>
+<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="w">    </span><span class="nx">AllowCredentials</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="w">    </span><span class="nx">MaxAgeSeconds</span><span class="p">:</span><span class="w">    </span><span class="mi">86400</span><span class="p">,</span>
+<a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="p">})</span>
 </code></pre></div>
 <p>A route's own <code>MethodOptions.AllowedOrigins</code> still wins for that route's origin check (<code>403</code> when disallowed).</p>
 <h2 id="csrf">CSRF</h2>
 <p>Double-submit-cookie protection: safe methods receive a <code>csrf_token</code> cookie; unsafe methods must echo it in <code>X-CSRF-Token</code>:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="nx">server</span><span class="p">.</span><span class="nx">WithCSRF</span><span class="p">(</span><span class="nx">types</span><span class="p">.</span><span class="nx">CSRFOptions</span><span class="p">{})</span><span class="w"> </span><span class="c1">// names above are the defaults; Secure marks the cookie HTTPS-only</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="nx">server</span><span class="p">.</span><span class="nx">WithCSRF</span><span class="p">(</span><span class="nx">types</span><span class="p">.</span><span class="nx">CSRFOptions</span><span class="p">{})</span><span class="w"> </span><span class="c1">// names above are the defaults; Secure marks the cookie HTTPS-only</span>
 </code></pre></div>
 <p>Mismatches are answered with <code>403</code> before decoding.</p>
 <h2 id="route-options-and-rate-limiting">Route options and rate limiting</h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="nx">server</span><span class="p">.</span><span class="nx">GET</span><span class="p">(</span><span class="s">"/streaming"</span><span class="p">).</span><span class="nx">Serve</span><span class="p">(</span><span class="nx">handler</span><span class="p">).</span><span class="nx">WithOptions</span><span class="p">(</span><span class="nx">types</span><span class="p">.</span><span class="nx">MethodOptions</span><span class="p">{</span>
-<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="w">    </span><span class="nx">IsStreamingResponse</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="c1">// hand the request to the streaming handler</span>
-<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="w">    </span><span class="nx">AllowedOrigins</span><span class="p">:</span><span class="w">      </span><span class="p">[]</span><span class="kt">string</span><span class="p">{</span><span class="s">"https://app.example.com"</span><span class="p">,</span><span class="w"> </span><span class="s">"*.example.com"</span><span class="p">},</span>
-<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="p">})</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="nx">server</span><span class="p">.</span><span class="nx">GET</span><span class="p">(</span><span class="s">"/streaming"</span><span class="p">).</span><span class="nx">Serve</span><span class="p">(</span><span class="nx">handler</span><span class="p">).</span><span class="nx">WithOptions</span><span class="p">(</span><span class="nx">types</span><span class="p">.</span><span class="nx">MethodOptions</span><span class="p">{</span>
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="w">    </span><span class="nx">IsStreamingResponse</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="c1">// hand the request to the streaming handler</span>
+<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="w">    </span><span class="nx">AllowedOrigins</span><span class="p">:</span><span class="w">      </span><span class="p">[]</span><span class="kt">string</span><span class="p">{</span><span class="s">"https://app.example.com"</span><span class="p">,</span><span class="w"> </span><span class="s">"*.example.com"</span><span class="p">},</span>
+<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="p">})</span>
 </code></pre></div>
 <p>Rate limiting is a token bucket <strong>per client key</strong> (the <code>RateLimitOptions.ContextKey</code> context value, falling back to client IP). Over-limit requests get <code>429</code>:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="nx">server</span><span class="p">.</span><span class="nx">GET</span><span class="p">(</span><span class="s">"/test"</span><span class="p">).</span><span class="nx">Serve</span><span class="p">(</span><span class="nx">handler</span><span class="p">).</span><span class="nx">WithRateLimit</span><span class="p">(</span><span class="nx">types</span><span class="p">.</span><span class="nx">RateLimitOptions</span><span class="p">{</span>
-<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="w">    </span><span class="nx">Limit</span><span class="p">:</span><span class="w"> </span><span class="mi">100</span><span class="p">,</span><span class="w"> </span><span class="nx">BucketDurationInSeconds</span><span class="p">:</span><span class="w"> </span><span class="mi">60</span><span class="p">,</span><span class="w"> </span><span class="nx">ContextKey</span><span class="p">:</span><span class="w"> </span><span class="s">"rate_limit_custom_key"</span><span class="p">,</span>
-<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="p">})</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="nx">server</span><span class="p">.</span><span class="nx">GET</span><span class="p">(</span><span class="s">"/test"</span><span class="p">).</span><span class="nx">Serve</span><span class="p">(</span><span class="nx">handler</span><span class="p">).</span><span class="nx">WithRateLimit</span><span class="p">(</span><span class="nx">types</span><span class="p">.</span><span class="nx">RateLimitOptions</span><span class="p">{</span>
+<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="w">    </span><span class="nx">Limit</span><span class="p">:</span><span class="w"> </span><span class="mi">100</span><span class="p">,</span><span class="w"> </span><span class="nx">BucketDurationInSeconds</span><span class="p">:</span><span class="w"> </span><span class="mi">60</span><span class="p">,</span><span class="w"> </span><span class="nx">ContextKey</span><span class="p">:</span><span class="w"> </span><span class="s">"rate_limit_custom_key"</span><span class="p">,</span>
+<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="p">})</span>
 </code></pre></div>
 <p>WebSocket endpoints use the same option; over-limit messages are dropped and the socket stays open.</p>
 <h2 id="request-ids-health-shutdown">Request IDs, health, shutdown</h2>
@@ -678,6 +797,60 @@
 <li><code>GET /health</code> returns <code>{"status":"ok"}</code> by default. Your own <code>/health</code> route wins; <code>server.DisableHealth()</code> removes it.</li>
 <li><code>ListenAndServe</code> shuts down gracefully when its context is cancelled (5s drain), and <code>server.Shutdown(ctx)</code> does the same on demand.</li>
 </ul>
+<h2 id="observability">Observability</h2>
+<p>Metrics, tracing and access logs are off until asked for, and a route that is not observed runs exactly as before:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="nx">server</span><span class="p">.</span><span class="nx">WithObservability</span><span class="p">(</span><span class="nx">types</span><span class="p">.</span><span class="nx">ObservabilityOptions</span><span class="p">{</span>
+<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="w">    </span><span class="nx">Metrics</span><span class="p">:</span><span class="w">   </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="c1">// per-route counters and latency histogram</span>
+<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="w">    </span><span class="nx">Tracing</span><span class="p">:</span><span class="w">   </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="c1">// one OpenTelemetry server span per request</span>
+<a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a><span class="w">    </span><span class="nx">AccessLog</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="c1">// one structured slog line per request</span>
+<a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a><span class="p">})</span>
+</code></pre></div>
+<ul>
+<li><strong>Metrics</strong> are kept in fixed-size atomic counters per route, so recording a request does not lock or allocate. They are served in Prometheus text format at <code>/metrics</code> on the admin listener as <code>crazyhttp_requests_total{method,route,code}</code>, <code>crazyhttp_request_duration_seconds</code> (histogram) and <code>crazyhttp_requests_in_flight</code>.</li>
+<li><strong>Tracing</strong> uses the OpenTelemetry API with the global tracer provider and propagator. The library does not ship an SDK or exporter: install one in your <code>main</code> and spans named <code>&lt;METHOD&gt; &lt;route&gt;</code> are exported, continuing the caller's trace from the <code>traceparent</code> header. Without an SDK the calls are no-ops. The span is in the handler's context, so child spans attach to it.</li>
+<li><strong>Access logs</strong> go through <code>log/slog</code> at <code>INFO</code> with <code>method</code>, <code>route</code>, <code>path</code>, <code>status</code>, <code>duration</code>, <code>bytes</code>, <code>request_id</code> and <code>remote</code>. Their format is whatever your slog handler produces; install <code>slog.NewJSONHandler</code> for JSON.</li>
+</ul>
+<p>WebSocket routes are not instrumented.</p>
+<h3 id="dependency-health-checks">Dependency health checks</h3>
+<p><code>GET /health</code> answers a bare <code>200</code> by default. Register checks and it runs them on every call, answering <code>503</code> when one fails:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="nx">server</span><span class="p">.</span><span class="nx">AddHealthCheck</span><span class="p">(</span><span class="s">"postgres"</span><span class="p">,</span><span class="w"> </span><span class="kd">func</span><span class="p">(</span><span class="nx">ctx</span><span class="w"> </span><span class="nx">context</span><span class="p">.</span><span class="nx">Context</span><span class="p">)</span><span class="w"> </span><span class="kt">error</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nx">db</span><span class="p">.</span><span class="nx">PingContext</span><span class="p">(</span><span class="nx">ctx</span><span class="p">)</span><span class="w"> </span><span class="p">})</span>
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="p">{</span><span class="nt">"status"</span><span class="p">:</span><span class="s2">"unavailable"</span><span class="p">,</span><span class="nt">"checks"</span><span class="p">:{</span><span class="nt">"postgres"</span><span class="p">:</span><span class="s2">"failed"</span><span class="p">}}</span>
+</code></pre></div>
+<p>The check's error is logged, not returned, since <code>/health</code> is public. Checks run one after another on the request's context, so each should respect <code>ctx</code> and set its own timeout.</p>
+<h3 id="admin-listener">Admin listener</h3>
+<p>With <code>service.admin.enabled: true</code> a separate listener (default <code>127.0.0.1:9090</code>) serves what should not be public:</p>
+<table>
+<thead>
+<tr>
+<th>Endpoint</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET /metrics</code></td>
+<td>Prometheus scrape target</td>
+</tr>
+<tr>
+<td><code>GET /debug/pprof/{heap,goroutine,allocs,block,mutex,threadcreate}</code></td>
+<td>Runtime profiles for <code>go tool pprof</code> (<code>?debug=1</code> for text)</td>
+</tr>
+<tr>
+<td><code>GET /debug/pprof/profile?seconds=30</code></td>
+<td>CPU profile</td>
+</tr>
+<tr>
+<td><code>GET /debug/pprof/trace?seconds=1</code></td>
+<td>Execution trace</td>
+</tr>
+<tr>
+<td><code>GET</code> / <code>PUT /debug/loglevel?level=debug</code></td>
+<td>Read or change the log level without a restart</td>
+</tr>
+</tbody>
+</table>
+<p>The log-level endpoint changes <code>ObservabilityOptions.LogLevel</code> when you pass the <code>*slog.LevelVar</code> your handler was built with. When it is nil, it changes the level of slog's built-in default handler, which has no effect once you call <code>slog.SetDefault</code> with a handler of your own.</p>
 
 
 
