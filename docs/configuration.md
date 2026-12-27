@@ -24,7 +24,7 @@ All runtime configuration comes from `configs/config.yaml`, resolved relative to
 
 With no config file, or with no listener enabled, the server starts but serves nothing and logs a warning.
 
-Handler timeouts apply to the handler only (not streaming or WebSocket endpoints). The `504` is sent at the deadline, even if the handler ignores its context and keeps running; its eventual result is discarded. To make that possible, the handler of a route with a timeout runs on its own goroutine; routes without a timeout run inline on the connection's goroutine as before.
+Handler timeouts apply to the handler only (not streaming, WebSocket or MCP endpoints). The `504` is sent at the deadline, even if the handler ignores its context and keeps running; its eventual result is discarded. To make that possible, the handler of a route with a timeout runs on its own goroutine; routes without a timeout run inline on the connection's goroutine as before.
 
 The read and write timeouts cover the HTTP/1.1 and HTTPS listeners. Streaming responses are exempt from the write timeout, and HTTP/3 connections are bounded by QUIC's idle timeout instead.
 

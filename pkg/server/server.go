@@ -72,8 +72,9 @@ func (s *server) ListenAndServe(ctx context.Context) error {
 	h3Enabled := config.GetBool(ctx, "service.http.h3.enabled", false)
 	h1Enabled := config.GetBool(ctx, "service.http.h1.enabled", false)
 	h1TLSEnabled := config.GetBool(ctx, "service.http.h1_ssl.enabled", false)
-	if !h3Enabled && !h1Enabled && !h1TLSEnabled {
-		slog.WarnContext(ctx, "no listener is enabled, nothing will be served; set service.http.{h1,h1_ssl,h3}.enabled in configs/config.yaml")
+	mcpEnabled := config.GetBool(ctx, "service.mcp.enabled", false)
+	if !h3Enabled && !h1Enabled && !h1TLSEnabled && !mcpEnabled {
+		slog.WarnContext(ctx, "no listener is enabled, nothing will be served; set service.http.{h1,h1_ssl,h3}.enabled or service.mcp.enabled in configs/config.yaml")
 	}
 
 	// wire mux as the Handler for all servers
@@ -102,7 +103,7 @@ func (s *server) ListenAndServe(ctx context.Context) error {
 		}()
 	}
 
-	if config.GetBool(ctx, "service.mcp.enabled", false) {
+	if mcpEnabled {
 		s.mcpServer.Handler = s.mcpHandler()
 		go func() {
 			slog.InfoContext(ctx, "Starting MCP server", "port", s.mcpServer.Addr)
