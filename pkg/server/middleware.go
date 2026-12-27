@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 
+	"github.com/ayushanand18/crazyhttp/pkg/types"
 	"github.com/gorilla/mux"
 )
 
@@ -35,4 +36,41 @@ func (r *responseRecorder) Flush() {
 type rootHandler struct {
 	mux *mux.Router
 	s   *server
+}
+
+// Use registers a request middleware that runs for every HTTP route on this
+// server, before any per-route WithBeforeServe middleware and in the order
+// the Use calls were made:
+//
+//	server.Use(requestLogger).Use(crazyserver.JWTAuth(secret))
+func (s *server) Use(middleware types.HttpRequestMiddleware) HttpServer {
+	s.useMiddlewares = append(s.useMiddlewares, middleware)
+	return s
+}
+
+// UseResponse registers a response middleware that runs for every HTTP
+// route on this server, after any per-route WithAfterServe middleware.
+func (s *server) UseResponse(middleware types.HttpResponseMiddleware) HttpServer {
+	s.useResponseMiddlewares = append(s.useResponseMiddlewares, middleware)
+	return s
+}
+
+// WithCORS enables cross-origin resource sharing for every route using the
+// supplied policy. When it is never called, responses carry no CORS headers.
+func (s *server) WithCORS(opts types.CORSOptions) HttpServer {
+	s.cors = &opts
+	return s
+}
+
+// WithCSRF enables double-submit-cookie CSRF protection for every route.
+func (s *server) WithCSRF(opts types.CSRFOptions) HttpServer {
+	s.csrf = &opts
+	return s
+}
+
+// DisableHealth removes the default GET /health endpoint that ListenAndServe
+// registers when no user route owns that path.
+func (s *server) DisableHealth() HttpServer {
+	s.healthDisabled = true
+	return s
 }

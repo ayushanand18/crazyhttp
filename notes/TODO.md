@@ -10,17 +10,22 @@
 + [x] custom encoders/decoder
 + [x] media/file responses
 + [x] support plain simple http (without TLS)
-+ [ ] generic middlewares server-wide
++ [x] generic middlewares server-wide (Use / UseResponse)
 + [x] endpoint specific middlewares
-+ [ ] web-security (csrf, cors)
-+ [ ] auth support (basic auth; jwt auth)
-+ [ ] out of the box rate limiting support (options in middleware)
++ [x] web-security (csrf, cors) via WithCORS / WithCSRF
++ [x] auth support (basic auth; jwt auth) as builtin middleware
++ [x] out of the box rate limiting support (per-key buckets, real 429)
 + [ ] monitoring (prometheous/otel standard API)
++ [x] automatic Swagger/OpenAPI docs from routes (EnableDocs -> /docs + /openapi.json)
++ [ ] route groups (shared prefix + middleware bundle)
++ [x] request validation from struct tags (422 with field errors)
++ [x] request-id in context, /health by default, graceful shutdown
 
 ### Documentation
 + [ ] design document
 + [ ] tooling/better examples in readme
 + [ ] public API coverage
++ [x] MkDocs site in docs/ built in CI and published to gh-pages (.github/workflows/docs.yml)
 
 ### Tests
 + [ ] 100% coverage for all internal functions

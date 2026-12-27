@@ -12,7 +12,8 @@ type websocket struct {
 	Url string
 	s   *server
 
-	rateLimiter *ratelimiter.RateLimiter
+	rateLimiter         *ratelimiter.RateLimiter
+	rateLimitContextKey string
 
 	decoder               types.HttpDecoder
 	encoder               types.HttpEncoder
@@ -100,6 +101,7 @@ func (ws *websocket) WithOptions(options types.WebSocketOption) WebSocket {
 
 func (ws *websocket) WithRateLimit(options types.RateLimitOptions) WebSocket {
 	ws.rateLimiter = ratelimiter.NewRateLimiter(options.Limit, time.Duration(options.BucketDurationInSeconds)*time.Second)
+	ws.rateLimitContextKey = options.ContextKey
 
 	return ws
 }

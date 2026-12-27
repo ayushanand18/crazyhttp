@@ -4,7 +4,6 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
-	"strings"
 	"sync"
 
 	ashttp "github.com/ayushanand18/crazyhttp/internal/http"
@@ -62,17 +61,16 @@ func websocketHandler(
 			}
 
 			if ws.rateLimiter != nil {
-				key := ctx.Value(constants.RateLimitCustomKey)
-				if key == nil || key == "" {
-					key = strings.Split(r.RemoteAddr, ":")[0]
-				}
-				k, ok := key.(string)
+				k, ok := rateLimitKey(ctx, r, ws.rateLimitContextKey)
 				if !ok {
 					w.WriteHeader(http.StatusInternalServerError)
-					slog.ErrorContext(ctx, "rate limit key is not a string", "key:=", key)
+					slog.ErrorContext(ctx, "rate limit key is not a string")
 					return
 				}
-				ws.rateLimiter.Allow(k)
+				if !ws.rateLimiter.Allow(k) {
+					// Over the limit: drop the message, keep the socket.
+					continue
+				}
 			}
 
 			msg, err := ashttp.GetDefaultSerialization(message)

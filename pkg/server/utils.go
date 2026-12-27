@@ -12,6 +12,7 @@ import (
 
 	"github.com/ayushanand18/crazyhttp/internal/config"
 	internalhttp "github.com/ayushanand18/crazyhttp/internal/http"
+	"github.com/ayushanand18/crazyhttp/pkg/constants"
 	"github.com/ayushanand18/crazyhttp/pkg/types"
 	gws "github.com/gorilla/websocket"
 )
@@ -102,7 +103,8 @@ func (ws *websocket) GetWebSocketHandlerFunc(handler types.WebsocketHandlerFunc)
 		}
 		defer c.Close()
 
-		websocketHandler(r.Context(), c, w, r, ws, handler)
+		ctx := context.WithValue(r.Context(), constants.RequestID, requestIDFor(r))
+		websocketHandler(ctx, c, w, r, ws, handler)
 	}
 }
 

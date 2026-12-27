@@ -41,6 +41,7 @@ const (
 	LoopDetected
 	NotExtended
 	NetworkAuthenticationRequired
+	UnprocessableEntity
 )
 
 var errorTypeToMessageMap = map[ErrorType]string{
@@ -76,6 +77,7 @@ var errorTypeToMessageMap = map[ErrorType]string{
 	LoopDetected:                  "LOOP_DETECTED_ERROR",
 	NotExtended:                   "NOT_EXTENDED_ERROR",
 	NetworkAuthenticationRequired: "NETWORK_AUTHENTICATION_REQUIRED_ERROR",
+	UnprocessableEntity:           "UNPROCESSABLE_ENTITY_ERROR",
 }
 
 var errorTypeToStatusCodeMap = map[ErrorType]int{
@@ -111,6 +113,7 @@ var errorTypeToStatusCodeMap = map[ErrorType]int{
 	LoopDetected:                  508,
 	NotExtended:                   510,
 	NetworkAuthenticationRequired: 511,
+	UnprocessableEntity:           422,
 }
 
 func DecodeErrorToHttpErrorStatus(err error) int {

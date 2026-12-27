@@ -8,6 +8,43 @@ import (
 type MethodOptions struct {
 	IsStreamingResponse bool
 	AllowedOrigins      []string
+	ValidateRequest bool
+}
+
+// CORSOptions specifies cross-origin resource sharing behaviour. It is
+// applied server-wide via the server's WithCORS method; per-route
+// AllowedOrigins still take precedence for the origin check.
+//
+// Fields
+//
+//	AllowedOrigins:   Origins allowed to read responses ("*", exact, glob
+//	                  or /regex/ patterns, as in MethodOptions).
+//	AllowedMethods:   Methods advertised on preflight responses.
+//	AllowedHeaders:   Headers advertised on preflight responses.
+//	AllowCredentials: Whether to send Access-Control-Allow-Credentials.
+//	MaxAgeSeconds:    Preflight cache lifetime advertised to browsers.
+type CORSOptions struct {
+	AllowedOrigins   []string
+	AllowedMethods   []string
+	AllowedHeaders   []string
+	AllowCredentials bool
+	MaxAgeSeconds    int
+}
+
+// CSRFOptions specifies double-submit-cookie CSRF protection, applied
+// server-wide via the server's WithCSRF method. Safe methods receive the
+// cookie when it is missing; unsafe methods must repeat its value in the
+// configured header.
+//
+// Fields
+//
+//	CookieName: Cookie carrying the token. Defaults to "csrf_token".
+//	HeaderName: Header that must echo the token. Defaults to "X-CSRF-Token".
+//	Secure:     Whether the cookie is marked Secure (HTTPS only).
+type CSRFOptions struct {
+	CookieName string
+	HeaderName string
+	Secure     bool
 }
 
 // HandlerFunc defines a function for serving HTTP requests.
