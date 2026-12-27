@@ -132,6 +132,64 @@ func TestRateLimit_Returns429(t *testing.T) {
 	}
 }
 
+func TestEndpointTimeout_Returns504WhenHandlerExceedsDeadline(t *testing.T) {
+	m := &method{
+		decoder: noBody,
+		timeout: 50 * time.Millisecond,
+		handler: func(ctx context.Context, req interface{}) (interface{}, error) {
+			time.Sleep(200 * time.Millisecond)
+			return "ok", nil
+		},
+	}
+	start := time.Now()
+	rec := serve(m, &server{}, httptest.NewRequest(http.MethodGet, "/slow", nil))
+	if rec.Code != http.StatusGatewayTimeout {
+		t.Fatalf("expected 504, got %d", rec.Code)
+	}
+	if elapsed := time.Since(start); elapsed < 150*time.Millisecond {
+		t.Fatalf("expected handler to run to completion (~200ms), returned in %v", elapsed)
+	}
+}
+
+func TestEndpointTimeout_ContextAwareHandlerAlsoReturns504(t *testing.T) {
+	m := &method{
+		decoder: noBody,
+		timeout: 50 * time.Millisecond,
+		handler: func(ctx context.Context, req interface{}) (interface{}, error) {
+			<-ctx.Done()
+			return nil, ctx.Err()
+		},
+	}
+	start := time.Now()
+	rec := serve(m, &server{}, httptest.NewRequest(http.MethodGet, "/slow", nil))
+	if rec.Code != http.StatusGatewayTimeout {
+		t.Fatalf("expected 504, got %d", rec.Code)
+	}
+	if elapsed := time.Since(start); elapsed > 150*time.Millisecond {
+		t.Fatalf("expected cooperative handler to stop at deadline, took %v", elapsed)
+	}
+}
+
+func TestEndpointTimeout_DisabledWhenZeroAndFastHandlerPasses(t *testing.T) {
+	slow := &method{
+		decoder: noBody,
+		handler: func(ctx context.Context, req interface{}) (interface{}, error) {
+			time.Sleep(100 * time.Millisecond)
+			return "ok", nil
+		},
+	}
+	rec := serve(slow, &server{}, httptest.NewRequest(http.MethodGet, "/test", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("no timeout: expected 200, got %d", rec.Code)
+	}
+
+	fast := &method{decoder: noBody, timeout: time.Second, handler: okHandler}
+	rec = serve(fast, &server{}, httptest.NewRequest(http.MethodGet, "/test", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("fast handler with timeout: expected 200, got %d", rec.Code)
+	}
+}
+
 func TestRequestID_PropagatedAndEchoed(t *testing.T) {
 	var seen string
 	m := &method{decoder: noBody, handler: func(ctx context.Context, req interface{}) (interface{}, error) {

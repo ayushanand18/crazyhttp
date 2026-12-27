@@ -151,7 +151,17 @@ func httpDefaultHandler(
 		}
 	}
 
-	response, err = handler(ctx, request)
+	handlerCtx := ctx
+	if m.timeout > 0 {
+		var cancel context.CancelFunc
+		handlerCtx, cancel = context.WithTimeout(ctx, m.timeout)
+		defer cancel()
+	}
+	response, err = handler(handlerCtx, request)
+	if m.timeout > 0 && ctx.Err() == nil && handlerCtx.Err() == context.DeadlineExceeded {
+		response = nil
+		err = errors.GatewayTimeout.New("endpoint timeout")
+	}
 	if err != nil {
 		return
 	}

@@ -17,6 +17,7 @@ type method struct {
 	// utility
 	rateLimiter         *ratelimiter.RateLimiter
 	rateLimitContextKey string
+	timeout             time.Duration
 
 	description            string
 	inputSchema            interface{}

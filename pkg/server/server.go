@@ -47,6 +47,7 @@ func (s *server) ListenAndServe(ctx context.Context) error {
 	// populate mux from routeMatchMap
 	for pattern, methods := range s.routeMatchMap {
 		for httpMethod, m := range methods {
+			m.timeout = resolveTimeout(ctx, pattern)
 			s.mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
 				// call the right handler (streaming or normal)
 				if m.options.IsStreamingResponse {
